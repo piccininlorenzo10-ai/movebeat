@@ -82,6 +82,7 @@
       <span id="latV">0 ms</span>
     </label>
     <button class="small" id="buzz">Fai vibrare i telefoni</button>
+    <button class="small" id="calib" disabled>Calibra il ritardo</button>
     <button class="big" id="start" disabled>Prova di ritmo</button>
   </div>
 </header>
@@ -171,7 +172,7 @@
 
   function newState(p) {
     return { id:p.id, name:p.name, color:p.color, e:0, ema:0, grav:[0,0,9.8], hist:[], count:0, lastRateT:performance.now(), rate:0,
-      armed:false, peakVal:0, peakT:0, refractUntil:0, peaks:0, lastJudge:null, judgeUntil:0, matched:new Map(), points:0, el:null };
+      lat:0, offs:[], armed:false, peakVal:0, peakT:0, refractUntil:0, peaks:0, lastJudge:null, judgeUntil:0, matched:new Map(), points:0, el:null };
   }
 
   function syncPlayers(list) {
@@ -182,7 +183,7 @@
       else { Object.assign(players.get(p.id), { name:p.name, color:p.color }); }
     }
     renderFlags(true);
-    $('start').disabled = players.size === 0 || !!test;
+    $('start').disabled = $('calib').disabled = players.size === 0 || !!test;
     if (!test) $('banner').textContent = players.size ? 'Muovi il telefono: vedi la linea salire. Poi prova il ritmo!' : 'Collega almeno un telefono per cominciare.';
   }
 
@@ -263,7 +264,7 @@
       else if (p.e < p.peakVal * 0.7 || now - p.peakT > 300) {
         p.armed = false;
         p.refractUntil = p.peakT + 250;
-        onPeak(p, p.peakT - parseFloat($('lat').value));
+        onPeak(p, p.peakT - parseFloat($('lat').value) - p.lat);
       }
     }
   }
@@ -271,6 +272,12 @@
   function onPeak(p, t) {
     p.peaks++;
     if (!test) { showJudge(p, { key:'♪', color:p.color }); return; } // fuori dalla prova mostriamo solo una nota
+    if (test.calib) {
+      const ci = Math.round((t - test.t0) / test.period);
+      if (ci >= test.countIn && ci < test.countIn + test.beats) p.offs.push(t - (test.t0 + ci * test.period));
+      showJudge(p, { key:'\u266A', color:p.color });
+      return;
+    }
     // trova il tempo piu' vicino
     const idx = Math.round((t - test.t0) / test.period);
     if (idx < test.countIn || idx >= test.countIn + test.beats) return;
@@ -305,23 +312,45 @@
     o.start(when); o.stop(when + 0.1);
   }
 
-  $('start').addEventListener('click', () => {
+  function startRun(calib) {
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
     const bpm = parseInt($('bpm').value, 10);
     const period = 60000 / bpm;
-    const countIn = 4, beats = 16;
+    const countIn = 4, beats = calib ? 8 : 16;
     const lead = 1200; // ms prima del primo battito
     const t0 = performance.now() + lead;
     const a0 = audio.currentTime + lead / 1000;
     for (let i = 0; i < countIn + beats; i++) beep(a0 + i * period / 1000, i % 4 === 0);
-    for (const p of players.values()) { p.matched = new Map(); p.points = 0; p.peaks = 0; p.armed = false; }
-    test = { t0, period, countIn, beats, end: t0 + (countIn + beats) * period + 500 };
-    $('start').disabled = true;
-    $('banner').textContent = 'Preparati... 4 battiti per entrare, poi muovi il telefono a tempo!';
-  });
+    for (const p of players.values()) { p.matched = new Map(); p.points = 0; p.peaks = 0; p.armed = false; p.offs = []; if (calib) p.lat = 0; }
+    test = { t0, period, countIn, beats, calib, end: t0 + (countIn + beats) * period + 500 };
+    $('start').disabled = true; $('calib').disabled = true;
+    $('banner').textContent = calib
+      ? 'Calibrazione: 4 battiti per entrare, poi 8 colpi a tempo. Non importa se sono perfetti, serve a misurare il ritardo.'
+      : 'Preparati... 4 battiti per entrare, poi muovi il telefono a tempo!';
+  }
+  $('start').addEventListener('click', () => startRun(false));
+  $('calib').addEventListener('click', () => startRun(true));
+
+  function finishCalib() {
+    const lines = [];
+    for (const p of players.values()) {
+      const o = p.offs.slice().sort((a, b) => a - b);
+      if (o.length >= 4) {
+        p.lat = Math.max(-250, Math.min(400, Math.round(o[Math.floor(o.length / 2)])));
+        lines.push(`${p.name}: ritardo ${p.lat >= 0 ? '+' : ''}${p.lat} ms`);
+      } else lines.push(`${p.name}: colpi troppo pochi, riprova`);
+      if (p.el) p.el.querySelector('.judge').textContent = '';
+    }
+    $('banner').textContent = 'Calibrazione fatta. ' + lines.join('  |  ') + '. Ora prova il ritmo.';
+    test = null;
+    holdUntil = performance.now() + 3000;
+    $('start').disabled = $('calib').disabled = players.size === 0;
+    $('beatInfo').textContent = '';
+  }
 
   function finishTest() {
+    if (test.calib) { finishCalib(); return; }
     const maxPts = test.beats * 200;
     const lines = [];
     for (const p of players.values()) {
@@ -336,7 +365,7 @@
     $('banner').innerHTML = 'Fine della prova. ' + lines.map(escapeHtml).join(' &nbsp;|&nbsp; ');
     test = null;
     holdUntil = performance.now() + 8000;
-    $('start').disabled = players.size === 0;
+    $('start').disabled = $('calib').disabled = players.size === 0;
     $('beatInfo').textContent = '';
   }
 
@@ -399,7 +428,7 @@
       p.el.querySelector('.meter i').style.width = Math.min(100, (p.e / 20) * 100) + '%';
       let pk = 0;
       for (const h of p.hist) if (now - h[0] < 3000 && h[1] > pk) pk = h[1];
-      p.el.querySelector('.stat').innerHTML = `${p.rate} misure/s<br>${p.peaks} colpi<br>picco ${pk.toFixed(1)}`;
+      p.el.querySelector('.stat').innerHTML = `${p.rate} misure/s<br>${p.peaks} colpi<br>picco ${pk.toFixed(1)}${p.lat ? `<br>ritardo ${p.lat > 0 ? '+' : ''}${p.lat} ms` : ''}`;
       if (test) {
         const done = Math.max(0, Math.min(test.beats, Math.floor((now - test.t0) / test.period) - test.countIn + 1));
         const pct = done ? p.points / (done * 200) : 0;
