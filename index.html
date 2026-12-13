@@ -315,7 +315,7 @@
   function startRun(calib) {
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
-    const bpm = parseInt($('bpm').value, 10);
+    const bpm = calib ? 70 : parseInt($('bpm').value, 10); // calibrazione lenta: evita di confondere un battito con quello vicino
     const period = 60000 / bpm;
     const countIn = 4, beats = calib ? 8 : 16;
     const lead = 1200; // ms prima del primo battito
