@@ -31,6 +31,8 @@
   button.danger { background:#ff4b4b55; }
   canvas { width:100%; border-radius:14px; background:#0003; display:block; cursor:pointer; }
   #cv { height:190px; } #ov { height:46px; }
+  #vidWrap { display:none; flex-direction:column; align-items:center; gap:6px; }
+  #vid { width:100%; max-width:560px; max-height:315px; background:#000; border-radius:14px; cursor:pointer; }
   .time { font-variant-numeric:tabular-nums; font-size:20px; font-weight:800; min-width:110px; }
   .msg { min-height:22px; font-size:14px; color:var(--muted); }
   .msg.ok { color:#9bea3a; } .msg.err { color:#ff9a9a; }
@@ -52,15 +54,15 @@
 
 <div class="grid">
   <section class="panel" id="main">
-    <h3>1. La canzone</h3>
+    <h3>1. Il video del balletto (o solo la canzone)</h3>
     <div class="row">
-      <label>Scegli una canzone dal tuo computer<input type="file" id="file" accept="audio/*"></label>
+      <label>Scegli il video o la canzone dal tuo computer<input type="file" id="file" accept="video/*,audio/*"></label>
       <span class="hint">oppure</span>
       <label>Ritmo di prova
         <span class="row"><input type="number" id="clickBpm" value="100" min="60" max="180" step="1" style="width:78px"><button id="makeClick">Crea ritmo</button></span>
       </label>
     </div>
-    <div class="hint">La canzone resta solo sul tuo computer: non viene caricata su internet.</div>
+    <div class="hint">Il video, con la sua musica, resta solo sul tuo computer: non viene caricato su internet. Meglio il formato MP4 o WebM.</div>
 
     <h3>2. Il tempo</h3>
     <div class="row">
@@ -82,6 +84,7 @@
       <label>Correzione tocco (ms)<input type="number" id="tapLat" value="0" step="10" min="-300" max="300"></label>
       <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="ticks" checked> Suono sulle mosse</label>
     </div>
+    <div id="vidWrap"><video id="vid" playsinline preload="auto"></video><div id="vidInfo" class="hint"></div></div>
     <canvas id="cv" width="1200" height="190"></canvas>
     <canvas id="ov" width="1200" height="46"></canvas>
     <div class="row">
@@ -112,7 +115,7 @@
     <h3>Le tue coreografie</h3>
     <ul class="list" id="list"><li class="s">Nessuna coreografia salvata.</li></ul>
     <label>Importa da file<input type="file" id="import" accept="application/json,.json"></label>
-    <div class="hint">Le coreografie sono salvate su questo computer (in questo browser). Per fare una copia di sicurezza usa "Esporta": salva solo le mosse, non la canzone.</div>
+    <div class="hint">Le coreografie sono salvate su questo computer (in questo browser). Per fare una copia di sicurezza usa "Esporta": salva solo le mosse, non il video.</div>
   </aside>
 </div>
 
@@ -120,10 +123,10 @@
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const au = new Audio();
+  const au = $('vid');
   au.preservesPitch = true;
   let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null;
-  const S = { id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
+  const S = { isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
   const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
 
   function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
@@ -147,7 +150,11 @@
     au.pause(); au.src = objUrl; au.load();
     await new Promise((res, rej) => { au.onloadedmetadata = res; au.onerror = () => rej(new Error('Non riesco a leggere questo file audio.')); });
     S.duration = au.duration || 0;
+    S.isVideo = !!au.videoWidth;
+    $('vidWrap').style.display = S.isVideo ? 'flex' : 'none';
+    $('vidInfo').textContent = S.isVideo ? 'Clicca il video per play/pausa. Il video e\' quello che vedranno i giocatori nel gioco.' : '';
     au.playbackRate = num('rate', 1);
+    if (blob.size > 250 * 1024 * 1024) { peaks = null; draw(); return; } // file molto grandi: niente forma d'onda
     try {
       const buf = await blob.arrayBuffer();
       const dec = await ctx().decodeAudioData(buf);
@@ -163,7 +170,7 @@
     try {
       await loadBlob(f, f.name); S.audioDirty = true;
       if (!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
-      say('Canzone caricata: ' + f.name + ' (' + fmt(S.duration) + ')', 'ok');
+      say((S.isVideo ? 'Video caricato: ' : 'Canzone caricata: ') + f.name + ' (' + fmt(S.duration) + ')' + (peaks ? '' : ' - senza forma d\'onda'), 'ok');
     } catch (err) { say(err.message, 'err'); }
   });
 
@@ -203,11 +210,11 @@
   function sortMoves() { S.moves.sort((a, b) => a.t - b.t); }
   function counts() {
     const g = S.moves.filter((m) => m.g).length;
-    $('nN').textContent = (S.moves.length - g) + ' mosse'; $('nG').textContent = g + " d'oro";
+    const n = S.moves.length - g; $('nN').textContent = n + (n === 1 ? ' mossa' : ' mosse'); $('nG').textContent = g + " d'oro";
   }
   let uid = 1;
   function addMove(gold) {
-    if (!S.duration) { say('Prima scegli una canzone o crea un ritmo di prova.', 'err'); return; }
+    if (!S.duration) { say('Prima scegli un video, una canzone o crea un ritmo di prova.', 'err'); return; }
     const t = Math.max(0, Math.min(S.duration, au.currentTime - num('tapLat', 0) / 1000));
     const near = S.moves.find((m) => Math.abs(m.t - t) < 0.08);
     if (near) { near.g = gold ? 1 : near.g; S.sel = near.id; }
@@ -242,10 +249,11 @@
   // ---------------- player ----------------
   $('play').addEventListener('click', togglePlay);
   function togglePlay() {
-    if (!S.duration) { say('Prima scegli una canzone o crea un ritmo di prova.', 'err'); return; }
+    if (!S.duration) { say('Prima scegli un video, una canzone o crea un ritmo di prova.', 'err'); return; }
     ctx();
     if (au.paused) { au.playbackRate = num('rate', 1); au.play(); } else au.pause();
   }
+  au.addEventListener('click', togglePlay);
   $('rate').addEventListener('change', () => { au.playbackRate = num('rate', 1); });
   au.addEventListener('play', () => { $('play').innerHTML = '&#10074;&#10074; Pausa'; lastCur = au.currentTime; });
   au.addEventListener('pause', () => { $('play').innerHTML = '&#9654; Play'; });
@@ -346,7 +354,7 @@
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
       moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })),
-      hasAudio: !!S.audioBlob, audioName: S.audioName, createdAt: Date.now(),
+      hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
   $('save').addEventListener('click', async () => {
@@ -369,7 +377,7 @@
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }
-    else { S.audioBlob = null; S.duration = c.duration || 0; peaks = null; say('Aperta "' + c.title + '", ma la canzone non c\'e\': scegli di nuovo il file audio per poterla ascoltare.', 'err'); draw(); }
+    else { S.audioBlob = null; S.duration = c.duration || 0; peaks = null; say('Aperta "' + c.title + '", ma il video o la canzone non ci sono: scegli di nuovo il file per poterli vedere e ascoltare.', 'err'); draw(); }
     draw(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -383,7 +391,7 @@
       const t = document.createElement('div'); t.className = 't'; t.textContent = c.title;
       const s = document.createElement('div'); s.className = 's';
       const gold = c.moves.filter((m) => m.g).length;
-      s.textContent = (c.artist ? c.artist + ' - ' : '') + Math.round(c.bpm) + ' BPM - ' + c.moves.length + ' mosse (' + gold + " d'oro) - " + fmt(c.duration) + (c.hasAudio ? '' : ' - senza canzone');
+      s.textContent = (c.artist ? c.artist + ' - ' : '') + Math.round(c.bpm) + ' BPM - ' + c.moves.length + ' mosse (' + gold + " d'oro) - " + fmt(c.duration) + (c.hasAudio ? (c.isVideo ? ' - video' : ' - audio') : ' - senza video/canzone');
       const b = document.createElement('div'); b.className = 'b';
       const mk = (label, fn, cls) => { const x = document.createElement('button'); x.textContent = label; if (cls) x.className = cls; x.addEventListener('click', fn); b.appendChild(x); };
       mk('Apri', () => openChoreo(c.id));
@@ -400,7 +408,7 @@
       if (!c || !Array.isArray(c.moves)) throw new Error('File non valido');
       c.id = MoveStore.newId(); c.hasAudio = false; c.createdAt = Date.now();
       c.moves = c.moves.map((m) => ({ t: Number(m.t) || 0, g: m.g ? 1 : 0 }));
-      await MoveStore.save(c); await refreshList(); say('Importata: "' + (c.title || 'senza titolo') + '". Aprila e scegli di nuovo la canzone.', 'ok');
+      await MoveStore.save(c); await refreshList(); say('Importata: "' + (c.title || 'senza titolo') + '". Aprila e scegli di nuovo il video o la canzone.', 'ok');
     } catch (err) { say('Non riesco a importare questo file.', 'err'); }
     e.target.value = '';
   });
