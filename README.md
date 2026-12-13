@@ -1,0 +1,11 @@
+# MoveBeat
+
+Gioco di ballo da salotto: lo schermo (computer collegato alla TV) mostra il gioco, i telefoni fanno da controller.
+
+Prototipo attuale: test dei telefoni con "prova di ritmo" (giudizi X, OK, BENE, SUPER, PERFETTO, stelle, Superstar, Megastar).
+
+- `index.html` schermo (computer / TV)
+- `phone.html` telefono
+- `relay.js` collegamento tramite Firebase Realtime Database
+- `firebase-config.js` configurazione del progetto Firebase
+- `database.rules.json` regole del database (solo la parte `rooms` e' accessibile)

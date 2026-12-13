@@ -1,0 +1,139 @@
+// MoveBeat - collegamento tra schermo e telefoni tramite Firebase Realtime Database.
+// Struttura dei dati:  rooms/CODICE/host            -> presenza dello schermo
+//                      rooms/CODICE/players/ID      -> {name, color, t}
+//                      rooms/CODICE/motion/ID       -> {s:[[t,ax,ay,az],...], e, n}  (ultimo pacchetto di misure)
+//                      rooms/CODICE/buzz/ID         -> {t, ms}  (lo schermo chiede al telefono di vibrare)
+(function (global) {
+  'use strict';
+
+  const COLORS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a']; // rosa, azzurro, giallo, verde lime
+  const MAX_PLAYERS = 4;
+  let _db = null;
+
+  function db() {
+    if (_db) return _db;
+    if (typeof firebase === 'undefined') {
+      throw new Error('Non riesco a caricare Firebase: controlla la connessione a internet.');
+    }
+    const cfg = global.MOVEBEAT_FIREBASE;
+    if (!cfg || !cfg.databaseURL || /INSERISCI/.test(JSON.stringify(cfg))) {
+      throw new Error('Manca la configurazione di Firebase (file firebase-config.js).');
+    }
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    _db = firebase.database();
+    return _db;
+  }
+
+  const base = (code) => 'rooms/' + code;
+
+  function withTimeout(promise, ms, message) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(message)), ms);
+      promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+    });
+  }
+
+  function cleanCode(code) {
+    return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+
+  // ------------------------------------------------------------------ SCHERMO
+  function host(opts) {
+    const d = db();
+    const root = base(opts.code);
+    let lastList = [];
+    const hostRef = d.ref(root + '/host');
+    const markPresent = () => { hostRef.set({ t: Date.now() }); hostRef.onDisconnect().remove(); };
+    markPresent();
+
+    d.ref('.info/connected').on('value', (s) => {
+      const on = s.val() === true;
+      if (on) markPresent();
+      if (opts.onStatus) opts.onStatus(on ? 'Collegato a Firebase' : 'Connessione persa, riprovo...');
+    });
+
+    d.ref(root + '/players').on('value', (s) => {
+      const v = s.val() || {};
+      lastList = Object.keys(v)
+        .map((id) => ({ id, name: String(v[id].name || 'Giocatore'), color: v[id].color || COLORS[0], t: v[id].t || 0 }))
+        .sort((a, b) => (a.t - b.t) || (a.id < b.id ? -1 : 1))
+        .slice(0, MAX_PLAYERS);
+      opts.onPlayers(lastList);
+    });
+
+    const attachedAt = performance.now();
+    const motion = d.ref(root + '/motion');
+    const onBatch = (s) => {
+      if (performance.now() - attachedAt < 600) return; // ignora i vecchi dati rimasti nel database
+      const v = s.val();
+      if (!v || !v.s) return;
+      const samples = Array.isArray(v.s) ? v.s : Object.values(v.s);
+      opts.onSamples(s.key, { s: samples, e: v.e });
+    };
+    motion.on('child_added', onBatch);
+    motion.on('child_changed', onBatch);
+
+    return {
+      code: opts.code,
+      buzz(pid, ms) {
+        const ids = pid == null ? lastList.map((p) => p.id) : [pid];
+        ids.forEach((id) => d.ref(root + '/buzz/' + id).set({ t: Date.now(), ms: ms || 80 }));
+      },
+      close() {
+        hostRef.remove();
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------ TELEFONO
+  async function join(opts) {
+    const d = db();
+    const code = cleanCode(opts.code);
+    const root = base(code);
+    if (code.length < 4) throw Object.assign(new Error('Scrivi il codice che vedi sullo schermo.'), { code: 'bad-code' });
+
+    const hostSnap = await withTimeout(d.ref(root + '/host').once('value'), 10000, 'Non riesco a collegarmi a Firebase. Controlla internet.');
+    if (!hostSnap.exists()) {
+      throw Object.assign(new Error('Stanza non trovata. Controlla il codice e che lo schermo sia aperto.'), { code: 'no-room' });
+    }
+    const ps = await withTimeout(d.ref(root + '/players').once('value'), 10000, 'Non riesco a leggere i giocatori.');
+    const cur = ps.val() || {};
+    const ids = Object.keys(cur);
+    if (ids.length >= MAX_PLAYERS) {
+      throw Object.assign(new Error('La partita e\' piena (massimo 4 giocatori).'), { code: 'full' });
+    }
+    const used = new Set(ids.map((i) => cur[i].color));
+    const color = COLORS.find((c) => !used.has(c)) || COLORS[0];
+    const name = String(opts.name || '').trim().slice(0, 16) || 'Giocatore';
+
+    const meRef = d.ref(root + '/players').push();
+    const pid = meRef.key;
+    const motionRef = d.ref(root + '/motion/' + pid);
+    const buzzRef = d.ref(root + '/buzz/' + pid);
+    const register = () => {
+      meRef.set({ name, color, t: Date.now() });
+      meRef.onDisconnect().remove();
+      motionRef.onDisconnect().remove();
+      buzzRef.onDisconnect().remove();
+    };
+    register();
+
+    buzzRef.on('value', (s) => {
+      const v = s.val();
+      if (v && Date.now() - v.t < 3000 && opts.onBuzz) opts.onBuzz(v.ms || 80);
+    });
+    d.ref('.info/connected').on('value', (s) => {
+      const on = s.val() === true;
+      if (on) register(); // se la connessione cade e torna, ci riscriviamo tra i giocatori
+      if (opts.onStatus) opts.onStatus(on);
+    });
+
+    let n = 0;
+    return {
+      pid, name, color,
+      send(samples, e) { motionRef.set({ s: samples, e, n: ++n }); },
+    };
+  }
+
+  global.MoveRelay = { host, join, cleanCode, COLORS, MAX_PLAYERS };
+})(window);

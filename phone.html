@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>MoveBeat - Telefono</title>
+<style>
+  :root { --bg:#1a1040; --muted:#b9a9ff; --pink:#ff4fa3; --pc:#ff4fa3; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; background:radial-gradient(circle at 50% 0%, #5a2bd1 0%, var(--bg) 60%) fixed; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; text-align:center; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:360px; }
+  h1 { margin:0; font-size:36px; font-style:italic; letter-spacing:1px; text-shadow:0 3px 0 #0006; }
+  h1 span { color:var(--pink); }
+  p { margin:0; color:var(--muted); font-size:16px; line-height:1.4; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; text-align:left; width:100%; }
+  input { width:100%; font-size:22px; padding:13px 16px; border-radius:16px; border:3px solid #fff3; background:#0003; color:#fff; text-align:center; }
+  #code { text-transform:uppercase; letter-spacing:6px; font-weight:800; }
+  button { font-size:26px; font-weight:800; padding:16px 44px; border:0; border-radius:999px; background:var(--pc); color:#fff; box-shadow:0 6px 0 #0005; cursor:pointer; }
+  button:active { transform:translateY(3px); box-shadow:0 3px 0 #0005; }
+  button:disabled { opacity:.6; }
+  .badge { width:120px; height:120px; border-radius:50%; background:var(--pc); display:grid; place-items:center; font-size:48px; font-weight:900; box-shadow:0 0 0 8px #fff2, 0 0 40px var(--pc); }
+  #name { font-size:26px; font-weight:800; }
+  #status { font-size:15px; color:var(--muted); min-height:20px; }
+  #bar { width:min(300px,80vw); height:18px; border-radius:999px; background:#0004; overflow:hidden; }
+  #bar i { display:block; height:100%; width:0; background:var(--pc); transition:width .05s; }
+  .err { color:#ff9a9a; font-size:15px; min-height:20px; }
+  #play { display:none; }
+</style>
+</head>
+<body>
+<div class="col" id="join">
+  <h1>Move<span>Beat</span></h1>
+  <p>Scrivi il tuo nome e tocca Entra. Poi tieni il telefono in mano e balla!</p>
+  <div style="width:100%"><label for="nick">Il tuo nome</label><input id="nick" maxlength="16" autocomplete="off" placeholder="Nome"></div>
+  <div style="width:100%"><label for="code">Codice stanza (lo vedi sullo schermo)</label><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></div>
+  <button id="go">Entra</button>
+  <div id="joinStatus" class="err"></div>
+</div>
+
+<div class="col" id="play">
+  <div class="badge" id="badge">&#9835;</div>
+  <div id="name"></div>
+  <div id="bar"><i id="barfill"></i></div>
+  <div id="status">Collegato.</div>
+  <p>Tieni lo schermo acceso e il telefono in mano. Per uscire chiudi la pagina.</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="relay.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const qs = new URLSearchParams(location.search);
+  let me = null, wake = null;
+  let buf = [], lastSample = 0, gravity = [0, 0, 9.8], energy = 0;
+  let count = 0, lastCountT = performance.now(), connected = true;
+
+  try { $('nick').value = localStorage.getItem('mb-nick') || ''; } catch (e) {}
+  $('code').value = MoveRelay.cleanCode(qs.get('room') || '');
+
+  async function requestMotionPermission() {
+    // iPhone chiede un permesso; Android di solito no.
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') throw new Error('Permesso ai sensori negato. Ricarica la pagina e consenti i sensori di movimento.');
+    }
+  }
+
+  async function join() {
+    const err = $('joinStatus'); err.textContent = '';
+    if (typeof DeviceMotionEvent === 'undefined') { err.textContent = 'Questo telefono non ha i sensori di movimento.'; return; }
+    $('go').disabled = true;
+    try {
+      await requestMotionPermission();
+      const name = $('nick').value.trim();
+      try { localStorage.setItem('mb-nick', name); } catch (e) {}
+      me = await MoveRelay.join({
+        code: $('code').value, name,
+        onBuzz: (ms) => { if (navigator.vibrate) navigator.vibrate(ms); },
+        onStatus: (on) => { connected = on; if (!on) { $('status').textContent = 'Connessione persa, riprovo...'; } },
+      });
+    } catch (e) {
+      err.textContent = e.message || 'Qualcosa non ha funzionato.';
+      $('go').disabled = false;
+      return;
+    }
+    document.documentElement.style.setProperty('--pc', me.color);
+    $('name').textContent = me.name;
+    $('join').style.display = 'none';
+    $('play').style.display = 'flex';
+    startSensors();
+    keepAwake();
+  }
+
+  function r2(x) { return Math.round(x * 100) / 100; }
+
+  function startSensors() {
+    window.addEventListener('devicemotion', (e) => {
+      const now = performance.now();
+      if (now - lastSample < 16) return; // al massimo circa 60 misure al secondo
+      lastSample = now;
+      let ax, ay, az;
+      const a = e.acceleration;
+      if (a && a.x != null && a.y != null && a.z != null) { ax = a.x; ay = a.y; az = a.z; }
+      else {
+        // niente accelerazione "pulita": togliamo noi la gravita'
+        const g = e.accelerationIncludingGravity || {};
+        const gx = g.x || 0, gy = g.y || 0, gz = g.z || 0;
+        gravity = [gravity[0] * 0.92 + gx * 0.08, gravity[1] * 0.92 + gy * 0.08, gravity[2] * 0.92 + gz * 0.08];
+        ax = gx - gravity[0]; ay = gy - gravity[1]; az = gz - gravity[2];
+      }
+      buf.push([Math.round(now), r2(ax), r2(ay), r2(az)]);
+      if (buf.length > 12) buf.shift();
+
+      const mag = Math.sqrt(ax * ax + ay * ay + az * az);
+      energy = Math.max(mag, energy * 0.85);
+      $('barfill').style.width = Math.min(100, energy * 5) + '%';
+      count++;
+      if (now - lastCountT > 1000) {
+        const rate = Math.round(count * 1000 / (now - lastCountT));
+        count = 0; lastCountT = now;
+        if (connected) $('status').textContent = 'Collegato - ' + rate + ' misure al secondo';
+      }
+    });
+    // un pacchetto ogni 60 millisecondi circa
+    setInterval(() => {
+      if (!me || !buf.length) return;
+      const batch = buf; buf = [];
+      me.send(batch, Math.round(performance.now()));
+    }, 60);
+  }
+
+  async function keepAwake() {
+    try {
+      if ('wakeLock' in navigator) {
+        wake = await navigator.wakeLock.request('screen');
+        wake.addEventListener('release', () => { wake = null; });
+        document.addEventListener('visibilitychange', async () => {
+          if (document.visibilityState === 'visible' && !wake) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+        });
+      }
+    } catch (e) {}
+  }
+
+  $('go').addEventListener('click', join);
+  $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+})();
+</script>
+</body>
+</html>
