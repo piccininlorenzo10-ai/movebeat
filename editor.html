@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoveBeat - Editor coreografie</title>
+<style>
+  :root { --bg1:#14083a; --bg2:#3a1a8f; --panel:#ffffff14; --muted:#c3b5ff; --pink:#ff4fa3; --gold:#ffd21f; --blue:#46c8ff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; background:radial-gradient(circle at 50% -10%, var(--bg2), var(--bg1) 65%) fixed; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { padding:16px 22px 28px; display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  .logo { font-size:34px; font-weight:900; font-style:italic; transform:skewX(-6deg); text-shadow:0 4px 0 #0007; }
+  .logo b { color:var(--pink); }
+  .logo small { display:block; font-size:14px; font-weight:600; font-style:normal; color:var(--muted); transform:skewX(6deg); }
+  a.back { color:var(--muted); font-size:14px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; }
+  @media (max-width:1000px){ .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border-radius:20px; padding:14px 16px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .panel h3 { margin:0; font-size:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label { font-size:13px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
+  input[type=text], input[type=number], select { font:inherit; padding:8px 10px; border-radius:10px; border:1px solid #fff3; background:#0004; color:#fff; min-width:0; }
+  input[type=text] { width:200px; } input[type=number] { width:96px; }
+  input[type=file] { color:var(--muted); font-size:13px; max-width:260px; }
+  button { font:inherit; font-weight:700; border:0; border-radius:999px; padding:9px 16px; color:#fff; background:#ffffff2a; cursor:pointer; }
+  button:hover { background:#ffffff40; } button:disabled { opacity:.45; cursor:default; }
+  button.pink { background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 4px 0 #7b0f56; }
+  button.gold { background:linear-gradient(#ffe066,#f2a900); color:#3a2500; box-shadow:0 4px 0 #8a5d00; }
+  button.big { font-size:20px; padding:16px 26px; }
+  button.danger { background:#ff4b4b55; }
+  canvas { width:100%; border-radius:14px; background:#0003; display:block; cursor:pointer; }
+  #cv { height:190px; } #ov { height:46px; }
+  .time { font-variant-numeric:tabular-nums; font-size:20px; font-weight:800; min-width:110px; }
+  .msg { min-height:22px; font-size:14px; color:var(--muted); }
+  .msg.ok { color:#9bea3a; } .msg.err { color:#ff9a9a; }
+  .hint { font-size:13px; color:var(--muted); line-height:1.5; }
+  kbd { background:#0005; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:12px; }
+  ul.list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.list li { background:#0003; border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  ul.list .t { font-weight:800; } ul.list .s { font-size:12px; color:var(--muted); }
+  ul.list .b { display:flex; gap:6px; flex-wrap:wrap; } ul.list button { padding:5px 12px; font-size:13px; }
+  .count span { padding:3px 10px; border-radius:999px; background:#0004; font-weight:800; font-size:14px; }
+  .count .g { color:var(--gold); } .count .n { color:var(--pink); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Move<b>Beat</b><small>Editor coreografie</small></div>
+  <div class="row"><a class="back" href="index.html">&larr; Torna al test dei telefoni</a></div>
+</header>
+
+<div class="grid">
+  <section class="panel" id="main">
+    <h3>1. La canzone</h3>
+    <div class="row">
+      <label>Scegli una canzone dal tuo computer<input type="file" id="file" accept="audio/*"></label>
+      <span class="hint">oppure</span>
+      <label>Ritmo di prova
+        <span class="row"><input type="number" id="clickBpm" value="100" min="60" max="180" step="1" style="width:78px"><button id="makeClick">Crea ritmo</button></span>
+      </label>
+    </div>
+    <div class="hint">La canzone resta solo sul tuo computer: non viene caricata su internet.</div>
+
+    <h3>2. Il tempo</h3>
+    <div class="row">
+      <label>Titolo<input type="text" id="title" maxlength="40" placeholder="Nome del balletto"></label>
+      <label>Artista<input type="text" id="artist" maxlength="40" placeholder="(facoltativo)"></label>
+      <label>Battiti al minuto<input type="number" id="bpm" min="40" max="240" step="0.1" value="100"></label>
+      <label>Il battito 1 &egrave; a (secondi)<input type="number" id="offset" min="0" step="0.01" value="0"></label>
+      <button id="tap" title="Tocca a tempo sulla musica per trovare i battiti al minuto">Batti il tempo</button>
+      <button id="beat1" title="Imposta come primo battito il punto dove sei adesso">Battito 1 qui</button>
+    </div>
+
+    <h3>3. Segna le mosse</h3>
+    <div class="row">
+      <button id="play" class="pink">&#9654; Play</button>
+      <span class="time" id="time">0:00.0</span>
+      <label>Velocit&agrave;
+        <select id="rate"><option value="0.5">0,5x</option><option value="0.75">0,75x</option><option value="1" selected>1x</option></select>
+      </label>
+      <label>Correzione tocco (ms)<input type="number" id="tapLat" value="0" step="10" min="-300" max="300"></label>
+      <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="ticks" checked> Suono sulle mosse</label>
+    </div>
+    <canvas id="cv" width="1200" height="190"></canvas>
+    <canvas id="ov" width="1200" height="46"></canvas>
+    <div class="row">
+      <button id="addN" class="pink big">MOSSA <kbd>Spazio</kbd></button>
+      <button id="addG" class="gold big">MOSSA D'ORO <kbd>G</kbd></button>
+      <button id="del" class="danger">Elimina <kbd>Canc</kbd></button>
+      <button id="toggleG">Normale / Oro <kbd>O</kbd></button>
+      <span class="count"><span class="n" id="nN">0 mosse</span> <span class="g" id="nG">0 d'oro</span></span>
+    </div>
+    <div class="hint">
+      Fai partire la canzone e premi <kbd>Spazio</kbd> a ogni mossa, <kbd>G</kbd> per le mosse d'oro (di solito da 1 a 3 per balletto). Clicca una mossa per selezionarla:
+      <kbd>&larr;</kbd><kbd>&rarr;</kbd> la spostano di 10 ms (con <kbd>Maiusc</kbd> di 50 ms), <kbd>O</kbd> la cambia in oro, <kbd>Canc</kbd> la toglie. Clicca altrove nella forma d'onda per spostarti. <kbd>P</kbd> = play/pausa.
+    </div>
+    <div class="row">
+      <label>Aggancia alle mosse a
+        <select id="snapDiv"><option value="1">ogni battito</option><option value="2" selected>mezzo battito</option><option value="4">un quarto di battito</option></select>
+      </label>
+      <button id="snap" style="margin-top:18px">Aggancia ai battiti</button>
+      <button id="clear" class="danger" style="margin-top:18px">Cancella tutte le mosse</button>
+    </div>
+    <div class="row">
+      <button id="save" class="pink big">Salva coreografia</button>
+      <div class="msg" id="msg"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h3>Le tue coreografie</h3>
+    <ul class="list" id="list"><li class="s">Nessuna coreografia salvata.</li></ul>
+    <label>Importa da file<input type="file" id="import" accept="application/json,.json"></label>
+    <div class="hint">Le coreografie sono salvate su questo computer (in questo browser). Per fare una copia di sicurezza usa "Esporta": salva solo le mosse, non la canzone.</div>
+  </aside>
+</div>
+
+<script src="store.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const au = new Audio();
+  au.preservesPitch = true;
+  let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null;
+  const S = { id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
+  const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
+
+  function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+  function say(t, cls) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); }
+  function num(id, d) { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : d; }
+  function ctx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+  function beep(gold) {
+    try {
+      const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      o.frequency.value = gold ? 1760 : 1100; o.type = 'square';
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.07);
+    } catch (e) {}
+  }
+
+  // ---------------- canzone ----------------
+  async function loadBlob(blob, name) {
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    objUrl = URL.createObjectURL(blob);
+    S.audioBlob = blob; S.audioName = name || ''; peaks = null;
+    au.pause(); au.src = objUrl; au.load();
+    await new Promise((res, rej) => { au.onloadedmetadata = res; au.onerror = () => rej(new Error('Non riesco a leggere questo file audio.')); });
+    S.duration = au.duration || 0;
+    au.playbackRate = num('rate', 1);
+    try {
+      const buf = await blob.arrayBuffer();
+      const dec = await ctx().decodeAudioData(buf);
+      const ch = dec.getChannelData(0), per = Math.max(1, Math.floor(dec.sampleRate * bucket)), n = Math.ceil(ch.length / per);
+      peaks = new Float32Array(n);
+      for (let i = 0; i < n; i++) { let m = 0; const e = Math.min(ch.length, (i + 1) * per); for (let j = i * per; j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } peaks[i] = m; }
+    } catch (e) { peaks = null; }
+    draw();
+  }
+
+  $('file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      await loadBlob(f, f.name); S.audioDirty = true;
+      if (!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+      say('Canzone caricata: ' + f.name + ' (' + fmt(S.duration) + ')', 'ok');
+    } catch (err) { say(err.message, 'err'); }
+  });
+
+  function makeClickWav(bpm, beats) {
+    const sr = 22050, lead = 0.5, per = 60 / bpm, total = Math.ceil((lead + beats * per + 1) * sr);
+    const data = new Int16Array(total);
+    for (let b = 0; b < beats; b++) {
+      const start = Math.round((lead + b * per) * sr), f = b % 4 === 0 ? 1500 : 1000, len = Math.round(0.05 * sr);
+      for (let i = 0; i < len && start + i < total; i++) data[start + i] = Math.round(Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (len / 5)) * 22000);
+    }
+    const buf = new ArrayBuffer(44 + data.length * 2), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length * 2, true);
+    for (let i = 0; i < data.length; i++) v.setInt16(44 + i * 2, data[i], true);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  $('makeClick').addEventListener('click', async () => {
+    const bpm = Math.max(60, Math.min(180, num('clickBpm', 100)));
+    await loadBlob(makeClickWav(bpm, Math.round(bpm * 1.5)), 'ritmo-' + bpm + '.wav'); S.audioDirty = true;
+    $('bpm').value = bpm; $('offset').value = '0.5'; if (!$('title').value) $('title').value = 'Ritmo di prova ' + bpm;
+    say('Ritmo di prova creato: ' + bpm + ' battiti al minuto, circa 90 secondi.', 'ok');
+  });
+
+  // ---------------- tempo ----------------
+  let taps = [];
+  $('tap').addEventListener('click', () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now); taps = taps.slice(-9);
+    if (taps.length >= 3) { const d = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); $('bpm').value = (60000 / d).toFixed(1); draw(); say('Battiti al minuto: ' + (60000 / d).toFixed(1) + ' (continua a battere per affinare)', 'ok'); }
+  });
+  $('beat1').addEventListener('click', () => { $('offset').value = Math.max(0, au.currentTime - num('tapLat', 0) / 1000).toFixed(2); draw(); say('Primo battito impostato a ' + $('offset').value + ' s.', 'ok'); });
+  ['bpm', 'offset'].forEach((id) => $(id).addEventListener('input', draw));
+
+  // ---------------- mosse ----------------
+  function sortMoves() { S.moves.sort((a, b) => a.t - b.t); }
+  function counts() {
+    const g = S.moves.filter((m) => m.g).length;
+    $('nN').textContent = (S.moves.length - g) + ' mosse'; $('nG').textContent = g + " d'oro";
+  }
+  let uid = 1;
+  function addMove(gold) {
+    if (!S.duration) { say('Prima scegli una canzone o crea un ritmo di prova.', 'err'); return; }
+    const t = Math.max(0, Math.min(S.duration, au.currentTime - num('tapLat', 0) / 1000));
+    const near = S.moves.find((m) => Math.abs(m.t - t) < 0.08);
+    if (near) { near.g = gold ? 1 : near.g; S.sel = near.id; }
+    else { const m = { id: uid++, t: Math.round(t * 1000) / 1000, g: gold ? 1 : 0 }; S.moves.push(m); sortMoves(); S.sel = m.id; }
+    counts(); draw();
+  }
+  function selMove() { return S.moves.find((m) => m.id === S.sel); }
+  function delMove() {
+    let m = selMove();
+    if (!m && S.moves.length) m = S.moves[S.moves.length - 1];
+    if (!m) return;
+    S.moves = S.moves.filter((x) => x !== m); S.sel = null; counts(); draw();
+  }
+  $('addN').addEventListener('click', () => addMove(false));
+  $('addG').addEventListener('click', () => addMove(true));
+  $('del').addEventListener('click', delMove);
+  $('toggleG').addEventListener('click', () => { const m = selMove(); if (m) { m.g = m.g ? 0 : 1; counts(); draw(); } });
+  $('clear').addEventListener('click', () => { if (S.moves.length && confirm('Cancellare tutte le mosse?')) { S.moves = []; S.sel = null; counts(); draw(); } });
+  $('snap').addEventListener('click', () => {
+    const bpm = num('bpm', 0), off = num('offset', 0), div = num('snapDiv', 2);
+    if (bpm <= 0) { say('Imposta prima i battiti al minuto.', 'err'); return; }
+    const grid = 60 / bpm / div, out = new Map();
+    for (const m of S.moves) {
+      const t = Math.max(0, Math.round((off + Math.round((m.t - off) / grid) * grid) * 1000) / 1000), k = t.toFixed(3);
+      const prev = out.get(k);
+      if (prev) prev.g = prev.g || m.g; else out.set(k, { id: m.id, t, g: m.g });
+    }
+    S.moves = [...out.values()]; sortMoves(); S.sel = null; counts(); draw();
+    say('Mosse agganciate ai battiti (' + S.moves.length + ').', 'ok');
+  });
+
+  // ---------------- player ----------------
+  $('play').addEventListener('click', togglePlay);
+  function togglePlay() {
+    if (!S.duration) { say('Prima scegli una canzone o crea un ritmo di prova.', 'err'); return; }
+    ctx();
+    if (au.paused) { au.playbackRate = num('rate', 1); au.play(); } else au.pause();
+  }
+  $('rate').addEventListener('change', () => { au.playbackRate = num('rate', 1); });
+  au.addEventListener('play', () => { $('play').innerHTML = '&#10074;&#10074; Pausa'; lastCur = au.currentTime; });
+  au.addEventListener('pause', () => { $('play').innerHTML = '&#9654; Play'; });
+  au.addEventListener('ended', () => { $('play').innerHTML = '&#9654; Play'; });
+  function seek(t) { au.currentTime = Math.max(0, Math.min(S.duration || 0, t)); lastCur = au.currentTime; draw(); }
+
+  // ---------------- disegno ----------------
+  const cv = $('cv'), g = cv.getContext('2d'), ov = $('ov'), go = ov.getContext('2d');
+  function fit(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; const w = Math.max(300, Math.round(r.width * d)), h = Math.round(r.height * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
+  function star(c, x, y, r, fill) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath(); c.fillStyle = fill; c.fill();
+  }
+  function draw() {
+    fit(cv); fit(ov);
+    const W = cv.width, H = cv.height, d = window.devicePixelRatio || 1, cur = au.currentTime || 0;
+    const t0 = cur - SPAN * HEAD, tx = (t) => ((t - t0) / SPAN) * W;
+    g.clearRect(0, 0, W, H);
+    // griglia dei battiti
+    const bpm = num('bpm', 0), off = num('offset', 0);
+    if (bpm > 0) {
+      const per = 60 / bpm; let k = Math.ceil((t0 - off) / per);
+      for (let t = off + k * per; t < t0 + SPAN; t += per, k++) {
+        const x = tx(t); g.strokeStyle = (k % 4 === 0) ? '#ffffff55' : '#ffffff22'; g.lineWidth = (k % 4 === 0) ? 2 * d : d;
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+      }
+    }
+    // forma d'onda
+    const mid = H / 2;
+    if (peaks) {
+      g.fillStyle = '#7aa7ff88';
+      for (let x = 0; x < W; x += 2) { const t = t0 + (x / W) * SPAN; if (t < 0 || t > S.duration) continue; const p = peaks[Math.floor(t / bucket)] || 0; const h = Math.max(1, p * (H * 0.42)); g.fillRect(x, mid - h, 2, h * 2); }
+    } else { g.strokeStyle = '#7aa7ff55'; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke(); }
+    // mosse
+    for (const m of S.moves) {
+      if (m.t < t0 - 1 || m.t > t0 + SPAN + 1) continue;
+      const x = tx(m.t);
+      g.strokeStyle = m.g ? '#ffd21f' : '#ff4fa3'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+      if (m.g) star(g, x, 26 * d, 13 * d, '#ffd21f'); else { g.fillStyle = '#ff4fa3'; g.beginPath(); g.arc(x, 26 * d, 8 * d, 0, 7); g.fill(); }
+      if (m.id === S.sel) { g.strokeStyle = '#fff'; g.lineWidth = 3 * d; g.beginPath(); g.arc(x, 26 * d, 17 * d, 0, 7); g.stroke(); }
+    }
+    // testina
+    const hx = tx(cur); g.strokeStyle = '#fff'; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(hx, 0); g.lineTo(hx, H); g.stroke();
+    // panoramica
+    const OW = ov.width, OH = ov.height; go.clearRect(0, 0, OW, OH);
+    if (S.duration) {
+      go.fillStyle = '#ffffff22'; go.fillRect(0, OH * 0.35, OW, OH * 0.3);
+      for (const m of S.moves) { const x = (m.t / S.duration) * OW; go.fillStyle = m.g ? '#ffd21f' : '#ff4fa3'; go.fillRect(x - d, OH * 0.15, 2 * d, OH * 0.7); }
+      const px = (cur / S.duration) * OW; go.fillStyle = '#fff'; go.fillRect(px - d, 0, 2 * d, OH);
+    }
+    $('time').textContent = fmt(cur) + ' / ' + fmt(S.duration);
+  }
+  let lastCur = 0;
+  function loop() {
+    const cur = au.currentTime;
+    if (!au.paused && $('ticks').checked) {
+      for (const m of S.moves) if (m.t > lastCur && m.t <= cur) beep(m.g);
+    }
+    lastCur = cur;
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  window.addEventListener('resize', draw);
+
+  function canvasT(ev, c, span, head) { const r = c.getBoundingClientRect(); return (ev.clientX - r.left) / r.width; }
+  cv.addEventListener('click', (ev) => {
+    const r = cv.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, cur = au.currentTime, t = cur - SPAN * HEAD + fx * SPAN;
+    let best = null, bd = 1e9;
+    for (const m of S.moves) { const px = Math.abs((m.t - t) / SPAN * r.width); if (px < bd) { bd = px; best = m; } }
+    if (best && bd < 14) { S.sel = best.id; draw(); } else { S.sel = null; seek(t); }
+  });
+  ov.addEventListener('click', (ev) => { const r = ov.getBoundingClientRect(); seek(((ev.clientX - r.left) / r.width) * S.duration); });
+  cv.addEventListener('wheel', (ev) => { ev.preventDefault(); seek(au.currentTime + (ev.deltaY > 0 ? 1 : -1) * 0.5); }, { passive: false });
+
+  // ---------------- tastiera ----------------
+  window.addEventListener('keydown', (ev) => {
+    const tag = (ev.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const k = ev.key;
+    if (k === ' ') { ev.preventDefault(); addMove(false); }
+    else if (k === 'g' || k === 'G') addMove(true);
+    else if (k === 'p' || k === 'P') togglePlay();
+    else if (k === 'o' || k === 'O') $('toggleG').click();
+    else if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); delMove(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      ev.preventDefault(); const dir = k === 'ArrowLeft' ? -1 : 1, m = selMove();
+      if (m) { m.t = Math.max(0, Math.round((m.t + dir * (ev.shiftKey ? 0.05 : 0.01)) * 1000) / 1000); sortMoves(); draw(); }
+      else seek(au.currentTime + dir * (ev.shiftKey ? 10 : 2));
+    }
+  });
+
+  // ---------------- salvataggio ----------------
+  function currentChoreo() {
+    return {
+      id: S.id || MoveStore.newId(),
+      title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
+      bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })),
+      hasAudio: !!S.audioBlob, audioName: S.audioName, createdAt: Date.now(),
+    };
+  }
+  $('save').addEventListener('click', async () => {
+    if (!S.moves.length) { say('Segna almeno una mossa prima di salvare.', 'err'); return; }
+    try {
+      const c = currentChoreo(); S.id = c.id;
+      await MoveStore.save(c);
+      if (S.audioBlob && S.audioDirty) { await MoveStore.saveAudio(c.id, S.audioBlob); S.audioDirty = false; }
+      say('Coreografia salvata: "' + c.title + '" (' + c.moves.length + ' mosse, ' + c.moves.filter((m) => m.g).length + " d'oro).", 'ok');
+      refreshList();
+    } catch (e) { say('Non sono riuscito a salvare: ' + (e && e.message ? e.message : e), 'err'); }
+  });
+
+  function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+  function safeName(s) { return (s || 'coreografia').replace(/[^A-Za-z0-9 _.-]/g, '').trim().replace(/\s+/g, '-') || 'coreografia'; }
+
+  async function openChoreo(id) {
+    const c = await MoveStore.get(id); if (!c) return;
+    au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
+    $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
+    const blob = await MoveStore.getAudio(c.id);
+    if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }
+    else { S.audioBlob = null; S.duration = c.duration || 0; peaks = null; say('Aperta "' + c.title + '", ma la canzone non c\'e\': scegli di nuovo il file audio per poterla ascoltare.', 'err'); draw(); }
+    draw(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function refreshList() {
+    const ul = $('list'); let items = [];
+    try { items = await MoveStore.list(); } catch (e) {}
+    ul.innerHTML = '';
+    if (!items.length) { const li = document.createElement('li'); li.className = 's'; li.textContent = 'Nessuna coreografia salvata.'; ul.appendChild(li); return; }
+    for (const c of items) {
+      const li = document.createElement('li');
+      const t = document.createElement('div'); t.className = 't'; t.textContent = c.title;
+      const s = document.createElement('div'); s.className = 's';
+      const gold = c.moves.filter((m) => m.g).length;
+      s.textContent = (c.artist ? c.artist + ' - ' : '') + Math.round(c.bpm) + ' BPM - ' + c.moves.length + ' mosse (' + gold + " d'oro) - " + fmt(c.duration) + (c.hasAudio ? '' : ' - senza canzone');
+      const b = document.createElement('div'); b.className = 'b';
+      const mk = (label, fn, cls) => { const x = document.createElement('button'); x.textContent = label; if (cls) x.className = cls; x.addEventListener('click', fn); b.appendChild(x); };
+      mk('Apri', () => openChoreo(c.id));
+      mk('Esporta', () => download(safeName(c.title) + '.json', JSON.stringify(c, null, 1)));
+      mk('Elimina', async () => { if (confirm('Eliminare "' + c.title + '"?')) { await MoveStore.remove(c.id); if (S.id === c.id) S.id = null; refreshList(); } }, 'danger');
+      li.appendChild(t); li.appendChild(s); li.appendChild(b); ul.appendChild(li);
+    }
+  }
+
+  $('import').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const c = JSON.parse(await f.text());
+      if (!c || !Array.isArray(c.moves)) throw new Error('File non valido');
+      c.id = MoveStore.newId(); c.hasAudio = false; c.createdAt = Date.now();
+      c.moves = c.moves.map((m) => ({ t: Number(m.t) || 0, g: m.g ? 1 : 0 }));
+      await MoveStore.save(c); await refreshList(); say('Importata: "' + (c.title || 'senza titolo') + '". Aprila e scegli di nuovo la canzone.', 'ok');
+    } catch (err) { say('Non riesco a importare questo file.', 'err'); }
+    e.target.value = '';
+  });
+
+  window.__mbEditor = { S, au, peaks: () => peaks };
+  refreshList(); draw();
+})();
+</script>
+</body>
+</html>

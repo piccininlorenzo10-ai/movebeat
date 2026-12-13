@@ -1,0 +1,55 @@
+// MoveBeat - archivio locale (sul computer) delle coreografie e delle canzoni.
+// Le canzoni restano solo sul tuo computer: non vengono caricate su internet.
+// Coreografia: { id, title, artist, bpm, offset, duration, moves:[{t, g}], hasAudio, audioName, createdAt }
+//   t = secondi dall'inizio della canzone, g = 1 se e' una mossa d'oro.
+(function (global) {
+  'use strict';
+  const DB_NAME = 'movebeat', DB_VERSION = 1;
+  let dbp = null;
+
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('choreos')) db.createObjectStore('choreos', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbp;
+  }
+
+  function run(storeName, mode, fn) {
+    return open().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, mode);
+      const st = tx.objectStore(storeName);
+      const r = fn(st);
+      tx.oncomplete = () => resolve(r && r.result !== undefined ? r.result : undefined);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    }));
+  }
+
+  function newId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  global.MoveStore = {
+    newId,
+    list() { return run('choreos', 'readonly', (s) => s.getAll()).then((l) => (l || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); },
+    get(id) { return run('choreos', 'readonly', (s) => s.get(id)); },
+    save(choreo) { return run('choreos', 'readwrite', (s) => s.put(choreo)); },
+    remove(id) {
+      return open().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(['choreos', 'audio'], 'readwrite');
+        tx.objectStore('choreos').delete(id);
+        tx.objectStore('audio').delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }));
+    },
+    saveAudio(id, blob) { return run('audio', 'readwrite', (s) => s.put(blob, id)); },
+    getAudio(id) { return run('audio', 'readonly', (s) => s.get(id)); },
+  };
+})(window);
