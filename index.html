@@ -337,8 +337,10 @@
     for (const p of players.values()) {
       const o = p.offs.slice().sort((a, b) => a - b);
       if (o.length >= 4) {
-        p.lat = Math.max(-250, Math.min(400, Math.round(o[Math.floor(o.length / 2)])));
-        lines.push(`${p.name}: ritardo ${p.lat >= 0 ? '+' : ''}${p.lat} ms`);
+        const med = o[Math.floor(o.length / 2)];
+        const dev = o.map((x) => Math.abs(x - med)).sort((a, b) => a - b)[Math.floor(o.length / 2)];
+        p.lat = Math.max(-250, Math.min(400, Math.round(med)));
+        lines.push(`${p.name}: ritardo ${p.lat >= 0 ? '+' : ''}${p.lat} ms, regolarita' +/-${Math.round(dev)} ms (${o.length} colpi)`);
       } else lines.push(`${p.name}: colpi troppo pochi, riprova`);
       if (p.el) p.el.querySelector('.judge').textContent = '';
     }
@@ -413,8 +415,9 @@
     for (const p of players.values()) {
       ctx.strokeStyle = p.color; ctx.beginPath();
       let started = false;
+      const corr = (parseFloat($('lat').value) || 0) + p.lat; // stessa correzione usata per i giudizi
       for (const [t, e] of p.hist) {
-        const x = W - ((now - t) / span) * W, y = H - Math.min(1, e / maxV) * H;
+        const x = W - ((now - (t - corr)) / span) * W, y = H - Math.min(1, e / maxV) * H;
         if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
       }
       ctx.stroke();
