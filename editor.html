@@ -70,6 +70,9 @@
       <label>Artista<input type="text" id="artist" maxlength="40" placeholder="(facoltativo)"></label>
       <label>Battiti al minuto<input type="number" id="bpm" min="40" max="240" step="0.1" value="100"></label>
       <label>Il battito 1 &egrave; a (secondi)<input type="number" id="offset" min="0" step="0.01" value="0"></label>
+      <button id="auto" class="pink" title="Ascolta la musica e trova da solo il tempo e il primo battito">Trova i battiti da solo</button>
+      <button id="x2" title="Se il tempo trovato e' la meta' di quello giusto">&times;2</button>
+      <button id="d2" title="Se il tempo trovato e' il doppio di quello giusto">&divide;2</button>
       <button id="tap" title="Tocca a tempo sulla musica per trovare i battiti al minuto">Batti il tempo</button>
       <button id="beat1" title="Imposta come primo battito il punto dove sei adesso">Battito 1 qui</button>
     </div>
@@ -83,6 +86,7 @@
       </label>
       <label>Correzione tocco (ms)<input type="number" id="tapLat" value="0" step="10" min="-300" max="300"></label>
       <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="ticks" checked> Suono sulle mosse</label>
+      <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="btick"> Suono sui battiti</label>
     </div>
     <div id="vidWrap"><video id="vid" playsinline preload="auto"></video><div id="vidInfo" class="hint"></div></div>
     <canvas id="cv" width="1200" height="190"></canvas>
@@ -120,12 +124,13 @@
 </div>
 
 <script src="store.js"></script>
+<script src="beats.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const au = $('vid');
   au.preservesPitch = true;
-  let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null;
+  let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null, mono = null, monoSr = 0;
   const S = { isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
   const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
 
@@ -133,6 +138,14 @@
   function say(t, cls) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); }
   function num(id, d) { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : d; }
   function ctx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+  function beep2(strong) {
+    try {
+      const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      o.frequency.value = strong ? 520 : 380; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.06);
+    } catch (e) {}
+  }
   function beep(gold) {
     try {
       const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
@@ -146,7 +159,7 @@
   async function loadBlob(blob, name) {
     if (objUrl) URL.revokeObjectURL(objUrl);
     objUrl = URL.createObjectURL(blob);
-    S.audioBlob = blob; S.audioName = name || ''; peaks = null;
+    S.audioBlob = blob; S.audioName = name || ''; peaks = null; mono = null;
     au.pause(); au.src = objUrl; au.load();
     await new Promise((res, rej) => { au.onloadedmetadata = res; au.onerror = () => rej(new Error('Non riesco a leggere questo file audio.')); });
     S.duration = au.duration || 0;
@@ -159,6 +172,7 @@
       const buf = await blob.arrayBuffer();
       const dec = await ctx().decodeAudioData(buf);
       const ch = dec.getChannelData(0), per = Math.max(1, Math.floor(dec.sampleRate * bucket)), n = Math.ceil(ch.length / per);
+      mono = ch; monoSr = dec.sampleRate;
       peaks = new Float32Array(n);
       for (let i = 0; i < n; i++) { let m = 0; const e = Math.min(ch.length, (i + 1) * per); for (let j = i * per; j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } peaks[i] = m; }
     } catch (e) { peaks = null; }
@@ -196,6 +210,20 @@
   });
 
   // ---------------- tempo ----------------
+  $('auto').addEventListener('click', () => {
+    if (!mono) { say('Prima carica un video o una canzone (serve la forma d\'onda per ascoltare la musica).', 'err'); return; }
+    say('Ascolto la musica...');
+    setTimeout(() => {
+      const t0 = performance.now();
+      const r = MoveBeats.detect(mono, monoSr);
+      if (!r) { say('Non sono riuscito a trovare il tempo: prova con "Batti il tempo".', 'err'); return; }
+      $('bpm').value = r.bpm; $('offset').value = r.offset.toFixed(3); draw();
+      say('Trovati ' + r.bpm + ' battiti al minuto, primo battito a ' + r.offset.toFixed(2) + ' s. Attiva "Suono sui battiti" per sentire se vanno a tempo; se sembrano il doppio o la meta\', usa x2 o /2.', 'ok');
+    }, 30);
+  });
+  function wrapOffset() { const per = 60 / num('bpm', 100); let o = num('offset', 0); o = ((o % per) + per) % per; $('offset').value = o.toFixed(3); }
+  $('x2').addEventListener('click', () => { $('bpm').value = Math.min(240, num('bpm', 100) * 2).toFixed(1); wrapOffset(); draw(); });
+  $('d2').addEventListener('click', () => { $('bpm').value = Math.max(40, num('bpm', 100) / 2).toFixed(1); draw(); });
   let taps = [];
   $('tap').addEventListener('click', () => {
     const now = performance.now();
@@ -312,6 +340,13 @@
     const cur = au.currentTime;
     if (!au.paused && $('ticks').checked) {
       for (const m of S.moves) if (m.t > lastCur && m.t <= cur) beep(m.g);
+    }
+    if (!au.paused && $('btick').checked) {
+      const bpm = num('bpm', 0), off = num('offset', 0);
+      if (bpm > 0 && cur > lastCur && cur - lastCur < 0.5) {
+        const per = 60 / bpm;
+        for (let k = Math.ceil((lastCur - off) / per); off + k * per <= cur; k++) if (off + k * per > lastCur) beep2(k % 4 === 0);
+      }
     }
     lastCur = cur;
     draw();
