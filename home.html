@@ -177,7 +177,7 @@
     if (b) { const st = MoveScore.starsFor(b.score); $('iBest').textContent = fmt(b.score); $('iStars').className = 'stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : ''); $('iStars').innerHTML = stars(st.stars); }
     else { $('iBest').textContent = '–'; $('iStars').innerHTML = stars(0); $('iStars').className = 'stars'; }
   }
-  function play() { const s = songs[idx]; if (!s) return; try { sessionStorage.setItem('mb_song', s.id); } catch (e) {} toast('"' + s.title + '" e\' pronta. La schermata di gioco e\' il prossimo passo da costruire.'); }
+  function play() { const s = songs[idx]; if (!s) return; try { sessionStorage.setItem('mb_song', s.id); } catch (e) {} location.href = 'lobby.html?song=' + encodeURIComponent(s.id); }
   $('playBtn').addEventListener('click', play);
   window.addEventListener('resize', () => sel(idx, true));
 

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoveBeat - Sala d'attesa</title>
+<style>
+  :root { --bg:#12052e; --pink:#ff4fa3; --cyan:#3df2ff; --gold:#ffd21f; --text:#fff; --muted:#c9bcff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  #bg { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; }
+  #shade { position:fixed; inset:0; background:radial-gradient(ellipse at 50% 45%, #0000 0%, #0a0220d0 100%); pointer-events:none; }
+  .wordmark { font-weight:900; font-style:italic; letter-spacing:-1px; line-height:.9; transform:skewX(-8deg); text-shadow:0 .06em 0 #0008, 0 0 .5em #ff4fa388; }
+  .wordmark b { color:var(--pink); text-shadow:0 .06em 0 #5d0a3a, 0 0 .5em #ff4fa3; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; padding:3vh 3vw 2vh; gap:2vh; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:2vw; }
+  .top .wordmark { font-size:min(6vw,7vh); }
+  .back { font:inherit; font-weight:800; color:#fff; background:#ffffff26; border:0; border-radius:999px; padding:1vh 2.2vw; cursor:pointer; text-decoration:none; }
+  #song { font-size:min(2.6vw,3.6vh); font-style:italic; font-weight:900; text-transform:uppercase; text-shadow:0 .4vh 0 #0008; text-align:center; }
+  #song small { display:block; font-size:.5em; font-style:normal; font-weight:600; color:var(--muted); letter-spacing:.2em; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:min(24vw,40vh) 1fr; gap:2.4vw; }
+  .join { background:#0a0226b8; border-radius:2.4vh; padding:2.4vh 1.6vw; display:flex; flex-direction:column; align-items:center; gap:1.4vh; text-align:center; backdrop-filter:blur(6px); align-self:start; }
+  .join h3 { margin:0; font-size:min(1.9vw,2.8vh); font-style:italic; text-transform:uppercase; color:var(--pink); letter-spacing:.04em; }
+  #qr { width:100%; max-width:min(18vw,30vh); aspect-ratio:1; background:#fff; border-radius:1.6vh; image-rendering:pixelated; }
+  .code { font-size:min(5vw,8vh); font-weight:900; letter-spacing:.18em; padding-left:.18em; text-shadow:0 .5vh 0 #0007; }
+  .join p { margin:0; font-size:min(1.3vw,2vh); color:var(--muted); line-height:1.4; }
+  .join b { overflow-wrap:anywhere; }
+  .right { display:flex; flex-direction:column; gap:2vh; min-width:0; min-height:0; }
+  .flags { display:grid; grid-template-columns:repeat(4,1fr); gap:1.4vw; }
+  .flag { position:relative; border-radius:0 0 3vh 3vh; padding:1.6vh .6vw 1.6vh; display:flex; flex-direction:column; align-items:center; gap:.6vh; background:#ffffff12; border-top:1.2vh solid #ffffff2a; min-height:20vh; transition:transform .3s, background .3s; }
+  .flag.on { background:linear-gradient(#ffffff26,#ffffff10); transform:translateY(0); animation:drop .5s cubic-bezier(.2,1.4,.4,1); }
+  .flag.empty { opacity:.5; } @keyframes drop { from { transform:translateY(-40%) scale(.8); opacity:0; } to { transform:none; opacity:1; } }
+  .avatar { width:min(6vw,10vh); aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:min(3vw,5vh); color:#fff; text-shadow:0 .3vh 0 #0006; box-shadow:0 .5vh 0 #0006, inset 0 -.8vh 0 #0003; }
+  .flag .nm { font-weight:900; font-style:italic; font-size:min(1.9vw,3vh); text-transform:uppercase; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .flag .st { font-size:min(1.4vw,2.1vh); color:var(--muted); min-height:1.3em; text-align:center; }
+  .flag .pop { position:absolute; top:-1vh; right:.6vw; font-size:min(2.6vw,4vh); font-weight:900; opacity:0; }
+  .flag .pop.go { animation:pop .5s ease-out; } @keyframes pop { 0% { opacity:1; transform:translateY(0) scale(.6); } 100% { opacity:0; transform:translateY(-5vh) scale(1.5); } }
+  .flag .rank { font-weight:900; font-style:italic; font-size:min(1.5vw,2.4vh); color:var(--gold); text-transform:uppercase; text-align:center; min-height:1.3em; text-shadow:0 0 12px #ffb40088; }
+  .arena { position:relative; flex:1; min-height:0; border-radius:2.4vh; background:#0a0226a0; backdrop-filter:blur(4px); overflow:hidden; }
+  #arena { position:absolute; inset:0; width:100%; height:100%; }
+  .msg { position:absolute; left:0; right:0; bottom:1.2vh; text-align:center; padding:0 2vw; font-size:min(2.2vw,3.2vh); font-weight:800; text-shadow:0 .3vh 0 #000a; }
+  .msg small { display:block; font-weight:600; font-size:.62em; color:var(--muted); margin-top:.6vh; }
+  .btn { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(2.6vw,3.6vh); color:#fff; padding:1.4vh 2.8vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; }
+  .btn:active { transform:translateY(.4vh); } .btn[hidden] { display:none; }
+  #act { position:absolute; left:50%; top:80%; transform:translate(-50%,-50%); }
+  .hint { position:fixed; bottom:.8vh; left:0; right:0; text-align:center; color:var(--muted); font-size:max(11px,1.6vh); pointer-events:none; }
+  kbd { background:#ffffff26; border-radius:6px; padding:1px 8px; font:inherit; font-weight:700; }
+  #link { position:fixed; right:1vw; bottom:.8vh; font-size:max(10px,1.4vh); color:#fff6; }
+</style>
+</head>
+<body>
+<canvas id="bg" width="640" height="360"></canvas><div id="shade"></div>
+<div id="app">
+  <div class="top"><a class="back" href="home.html">&larr; Indietro</a><div id="song"></div><div class="wordmark">Move<b>Beat</b></div></div>
+  <main>
+    <div class="join">
+      <h3>Collega il telefono</h3>
+      <img id="qr" alt="QR">
+      <div class="code" id="code">----</div>
+      <p>Inquadra il QR con il telefono, oppure apri<br><b id="url"></b><br>e scrivi il codice</p>
+    </div>
+    <div class="right">
+      <div class="flags" id="flags"></div>
+      <div class="arena"><canvas id="arena"></canvas><button class="btn" id="act" hidden></button><div class="msg" id="msg"></div></div>
+    </div>
+  </main>
+</div>
+<div class="hint"><kbd>Invio</kbd> per andare avanti &middot; <kbd>Esc</kbd> indietro</div>
+<div id="link"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="relay.js"></script>
+<script src="store.js"></script>
+<script src="effects.js"></script>
+<script src="motion.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const params = new URLSearchParams(location.search);
+
+  // ---- sfondo
+  const fx = MoveFx.create($('bg')), T0 = performance.now();
+
+  // ---- stanza
+  function makeCode() { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; return c; }
+  let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
+  if (params.get('room')) code = MoveRelay.cleanCode(params.get('room')); if (!code) code = makeCode();
+  try { sessionStorage.setItem('mb-room', code); } catch (e) {}
+  $('code').textContent = code;
+  const phoneUrl = new URL('phone.html?room=' + code, location.href).href;
+  $('url').textContent = phoneUrl.replace(/^https?:\/\//, '').replace(/\?room=.*/, '');
+  try { const q = qrcode(0, 'M'); q.addData(phoneUrl); q.make(); $('qr').src = q.createDataURL(8, 2); } catch (e) {}
+
+  // ---- canzone scelta
+  (async function () {
+    let id = params.get('song'); try { id = id || sessionStorage.getItem('mb_song'); } catch (e) {}
+    if (!id) return; try { const c = await MoveStore.get(id); if (c) $('song').innerHTML = '<small>Si balla</small>' + esc(c.title) + (c.artist ? '<small>' + esc(c.artist) + '</small>' : ''); window.__song = c; } catch (e) {}
+  })();
+
+  // ---- giocatori
+  const players = new Map(); let room = null;
+  const COLS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a'];
+  function newP(p) { return { id: p.id, name: p.name, color: p.color, tr: null, offs: [], lat: 0, calibrated: false, hits: 0, rank: '', status: 'Collegato', popAt: 0 }; }
+  function sync(list) {
+    const ids = new Set(list.map((p) => p.id)); for (const id of [...players.keys()]) if (!ids.has(id)) players.delete(id);
+    for (const p of list) {
+      if (!players.has(p.id)) { const s = newP(p); s.tr = MoveMotion.tracker({ sens: 3, onPeak: (t) => onHit(s, t) }); players.set(p.id, s); }
+      else Object.assign(players.get(p.id), { name: p.name, color: p.color });
+    }
+    renderFlags(true); phaseUpdate();
+  }
+  function onSamples(pid, b) { const p = players.get(pid); if (!p) return; const now = performance.now(); for (const s of b.s) p.tr.feed(now - (b.e - s[0]), s[1], s[2], s[3]); }
+  try { room = MoveRelay.host({ code, onPlayers: sync, onSamples, onStatus: (t) => { $('link').textContent = t; } }); } catch (e) { $('link').textContent = e.message; $('msg').textContent = e.message; }
+
+  function renderFlags(rebuild) {
+    const root = $('flags'); const arr = [...players.values()];
+    if (rebuild) {
+      root.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const p = arr[i], d = document.createElement('div'); d.className = 'flag ' + (p ? 'on' : 'empty');
+        d.innerHTML = p ? '<div class="avatar" style="background:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><div class="nm">' + esc(p.name) + '</div><div class="rank"></div><div class="st"></div><div class="pop" style="color:' + esc(p.color) + '">&#9835;</div>'
+          : '<div class="avatar" style="background:#ffffff1c;box-shadow:none">+</div><div class="nm" style="opacity:.6">Libero</div><div class="rank"></div><div class="st"></div>';
+        if (p) p.el = d; root.appendChild(d);
+      }
+    }
+    arr.forEach((p) => { if (p.el) { p.el.querySelector('.st').textContent = p.status; p.el.querySelector('.rank').textContent = p.rank; } });
+  }
+
+  // ---- fasi: attesa -> riscaldamento (che misura il ritardo dei telefoni di nascosto) -> pronti
+  let phase = 'wait', run = null, tries = 0;
+  const actBtn = $('act');
+  function setMsg(h, s) { $('msg').innerHTML = esc(h) + (s ? '<small>' + esc(s) + '</small>' : ''); }
+  function phaseUpdate() {
+    if (phase !== 'wait') return;
+    const n = players.size;
+    if (!n) { setMsg('Aspettiamo i giocatori...', 'Collega il telefono con il QR qui a sinistra'); actBtn.hidden = true; }
+    else { setMsg(n === 1 ? 'C\'e\' un giocatore!' : 'Ci sono ' + n + ' giocatori!', 'Quando siete tutti, scaldiamoci un attimo'); actBtn.hidden = false; actBtn.textContent = 'Riscaldamento!'; actBtn.onclick = startWarm; }
+  }
+  let audio; function beep(when, high) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = high ? 1200 : 800; g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(0.4, when + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09); o.connect(g); g.connect(audio.destination); o.start(when); o.stop(when + 0.1); }
+
+  function startWarm() {
+    if (!players.size || phase !== 'wait') return;
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    phase = 'warm'; actBtn.hidden = true; tries++;
+    const bpm = 70, period = 60000 / bpm, countIn = 4, beats = 8, lead = 1500, t0 = performance.now() + lead, a0 = audio.currentTime + lead / 1000;
+    for (let i = 0; i < countIn + beats; i++) beep(a0 + i * period / 1000, i % 4 === 0);
+    for (const p of players.values()) { p.offs = []; p.hits = 0; p.rank = ''; p.status = 'Scuoti a tempo!'; }
+    run = { t0, period, countIn, beats, end: t0 + (countIn + beats) * period + 700 };
+    renderFlags(false);
+  }
+  function onHit(p, t) {
+    p.popAt = performance.now(); if (p.el) { const e = p.el.querySelector('.pop'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+    burst(p.color);
+    if (phase !== 'warm' || !run) return;
+    const ci = Math.round((t - run.t0) / run.period);
+    if (ci >= run.countIn && ci < run.countIn + run.beats) { p.offs.push(t - (run.t0 + ci * run.period)); p.hits++; }
+  }
+  function finishWarm() {
+    run = null; let need = false;
+    const titles = [[35, 'Ritmo da DJ'], [65, 'Tutto a tempo'], [110, 'Ci siamo scaldati'], [1e9, 'Si scalda...']];
+    for (const p of players.values()) {
+      const m = MoveMotion.median(p.offs);
+      if (m.ok) { p.lat = m.lat; p.calibrated = true; p.rank = titles.find((t) => m.dev <= t[0])[1]; p.status = 'Pronto'; }
+      else { p.status = 'Scuoti piu\' forte!'; p.rank = ''; need = true; }
+    }
+    renderFlags(false);
+    if (need && tries < 3) { phase = 'wait'; setMsg('Un altro giro!', 'Chi non si e\' sentito: muovi il telefono un po\' piu\' forte'); actBtn.hidden = false; actBtn.textContent = 'Ancora!'; actBtn.onclick = startWarm; return; }
+    phase = 'ready'; setMsg('Tutti pronti!', 'Si va a ballare'); actBtn.hidden = false; actBtn.textContent = 'Via!'; actBtn.onclick = go;
+    try { const o = {}; for (const p of players.values()) o[p.id] = p.lat; sessionStorage.setItem('mb_lat', JSON.stringify(o)); } catch (e) {}
+  }
+  function go() {
+    const pl = [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, lat: p.lat }));
+    try { sessionStorage.setItem('mb_players', JSON.stringify(pl)); } catch (e) {}
+    setMsg('La schermata di gioco e\' il prossimo passo da costruire.', 'Ho salvato giocatori e ritardi per usarli li\''); actBtn.hidden = true; phase = 'done'; setTimeout(() => { phase = 'ready'; actBtn.hidden = false; }, 4000);
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html'; });
+
+  // ---- arena: cerchi che si chiudono a tempo
+  const cv = $('arena'), g = cv.getContext('2d'); const sparks = [];
+  function burst(color) { for (let i = 0; i < 14; i++) sparks.push({ a: Math.random() * 6.283, r: 0, v: 90 + Math.random() * 260, life: 1, c: color }); }
+  function fit() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; const w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
+  let lastT = performance.now(), idleBeat = 0;
+  function draw(now) {
+    const d = fit(), W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.46, R = Math.min(W, H) * 0.2; g.clearRect(0, 0, W, H);
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    let pulse = 0, label = '', ring = [];
+    if (run) {
+      const x = (now - run.t0) / run.period; // battiti trascorsi
+      for (let i = Math.max(0, Math.floor(x) - 1); i <= Math.floor(x) + 2; i++) { if (i < 0 || i >= run.countIn + run.beats) continue; const u = 1 - (i - x) / 2; if (u >= 0 && u <= 1.15) ring.push({ u, i }); }
+      const nb = Math.round(x), ph = x - nb; pulse = Math.exp(-Math.abs(ph) * 7) * (nb >= 0 && nb < run.countIn + run.beats ? 1 : 0);
+      if (x < -0.05) label = ''; else if (x < run.countIn - 0.5) label = String(Math.max(1, run.countIn - Math.round(x))); else if (x < run.countIn + run.beats) label = ''; 
+      if (x >= -0.5 && x < run.countIn - 0.5 && false) label = '';
+      if (now > run.end) finishWarm();
+      if (run) { const k = Math.round(x); setMsg(x < run.countIn - 0.5 ? 'Riscaldamento!' : 'Scuoti il telefono quando il cerchio si chiude!', x < run.countIn - 0.5 ? 'Preparati...' : ''); }
+    } else { idleBeat = (now / 1000) % 1; pulse = Math.exp(-idleBeat * 4) * 0.5; }
+    // bersaglio
+    g.save(); g.translate(cx, cy);
+    const grd = g.createRadialGradient(0, 0, R * 0.2, 0, 0, R * (1.7 + pulse * 0.3)); grd.addColorStop(0, 'rgba(255,79,163,' + (0.35 + 0.4 * pulse) + ')'); grd.addColorStop(1, 'rgba(255,79,163,0)'); g.fillStyle = grd; g.beginPath(); g.arc(0, 0, R * 2, 0, 7); g.fill();
+    g.lineWidth = R * 0.12; g.strokeStyle = '#fff'; g.shadowColor = '#ff4fa3'; g.shadowBlur = 30 * d; g.beginPath(); g.arc(0, 0, R * (1 + pulse * 0.08), 0, 7); g.stroke(); g.shadowBlur = 0;
+    for (const r of ring) { const rad = R * (1 + (1 - r.u) * 2.2); g.lineWidth = R * 0.07; g.strokeStyle = 'rgba(61,242,255,' + (r.u > 1 ? Math.max(0, 1 - (r.u - 1) * 7) : 0.3 + 0.7 * r.u) + ')'; g.beginPath(); g.arc(0, 0, rad, 0, 7); g.stroke(); }
+    g.fillStyle = '#fff'; g.font = '900 italic ' + R * 0.9 + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000a'; g.shadowBlur = 8 * d;
+    if (label) g.fillText(label, 0, R * 0.04); else if (!run) { g.globalAlpha = 0.9; g.font = '900 italic ' + R * 0.55 + 'px system-ui,sans-serif'; g.fillText(phase === 'ready' || phase === 'done' ? 'OK!' : '♫', 0, R * 0.03); g.globalAlpha = 1; }
+    g.restore();
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.r += s.v * dt * d; s.life -= dt * 1.7; if (s.life <= 0) { sparks.splice(i, 1); continue; } g.globalAlpha = s.life; g.fillStyle = s.c; g.beginPath(); g.arc(cx + Math.cos(s.a) * (R + s.r * 0.6), cy + Math.sin(s.a) * (R + s.r * 0.6), (3 + 5 * s.life) * d, 0, 7); g.fill(); } g.globalAlpha = 1;
+  }
+  (function loop(now) { fx.draw({ t: (performance.now() - T0) / 1000, bpm: 112, offset: 0, opts: { scene: '4:0' } }); draw(performance.now()); requestAnimationFrame(loop); })();
+  phaseUpdate();
+  window.__mbLobby = { info: () => run && { t0Epoch: Date.now() + (run.t0 - performance.now()), period: run.period }, phase: () => phase, players, startWarm };
+})();
+</script>
+</body>
+</html>
