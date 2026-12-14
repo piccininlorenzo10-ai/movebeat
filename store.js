@@ -4,7 +4,7 @@
 //   t = secondi dall'inizio della canzone, g = 1 se e' una mossa d'oro.
 (function (global) {
   'use strict';
-  const DB_NAME = 'movebeat', DB_VERSION = 1;
+  const DB_NAME = 'movebeat', DB_VERSION = 2;
   let dbp = null;
 
   function open() {
@@ -15,6 +15,7 @@
         const db = req.result;
         if (!db.objectStoreNames.contains('choreos')) db.createObjectStore('choreos', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio');
+        if (!db.objectStoreNames.contains('poses')) db.createObjectStore('poses');
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -42,14 +43,17 @@
     save(choreo) { return run('choreos', 'readwrite', (s) => s.put(choreo)); },
     remove(id) {
       return open().then((db) => new Promise((resolve, reject) => {
-        const tx = db.transaction(['choreos', 'audio'], 'readwrite');
+        const tx = db.transaction(['choreos', 'audio', 'poses'], 'readwrite');
         tx.objectStore('choreos').delete(id);
         tx.objectStore('audio').delete(id);
+        tx.objectStore('poses').delete(id);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       }));
     },
     saveAudio(id, blob) { return run('audio', 'readwrite', (s) => s.put(blob, id)); },
+    savePose(id, data) { return run('poses', 'readwrite', (s) => s.put(data, id)); },
+    getPose(id) { return run('poses', 'readonly', (s) => s.get(id)); },
     getAudio(id) { return run('audio', 'readonly', (s) => s.get(id)); },
   };
 })(window);
