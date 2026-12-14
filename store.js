@@ -47,12 +47,15 @@
         tx.objectStore('choreos').delete(id);
         tx.objectStore('audio').delete(id);
         tx.objectStore('poses').delete(id);
+        tx.objectStore('poses').delete(id + '#mask');
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       }));
     },
     saveAudio(id, blob) { return run('audio', 'readwrite', (s) => s.put(blob, id)); },
     savePose(id, data) { return run('poses', 'readwrite', (s) => s.put(data, id)); },
+    saveMask(id, data) { return run('poses', 'readwrite', (s) => s.put(data, id + '#mask')); },
+    getMask(id) { return run('poses', 'readonly', (s) => s.get(id + '#mask')); },
     getPose(id) { return run('poses', 'readonly', (s) => s.get(id)); },
     getAudio(id) { return run('audio', 'readonly', (s) => s.get(id)); },
   };

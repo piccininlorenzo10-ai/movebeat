@@ -23,19 +23,24 @@
     opts = opts || {};
     if (!frames || frames.length < 5) return { moves: [], hand: null };
     const sens = opts.sens === undefined ? 0.5 : opts.sens;
-    const hands = { left: [LW], right: [RW], both: [LW, RW], auto: [LW, RW] }[opts.hand || 'auto'];
+    const sel = opts.hand || 'right';
+    const sets = { left: [LW], right: [RW], both: [LW, RW], body: [LW, RW, 13, 14, 0, 27, 28], auto: [LW, RW] };
+    const hands = sets[sel] || sets.body;
     const vs = hands.map((h) => speeds(frames, h));
-    let series, used;
-    if ((opts.hand || 'auto') === 'auto') {
+    let series, used = sel;
+    if (sel === 'auto') {
       const en = vs.map((v) => v.reduce((a, b) => a + b, 0));
       const k = en[0] >= en[1] ? 0 : 1; series = vs[k]; used = k === 0 ? 'left' : 'right';
-    } else if (opts.hand === 'both') { series = vs[0].map((x, i) => Math.max(x, vs[1][i])); used = 'both'; }
-    else { series = vs[0]; used = opts.hand; }
+    } else if (vs.length > 1) {
+      // ogni punto del corpo e' scalato sulla propria "vivacita'", poi vale il piu' forte
+      const sc = vs.map((v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length); return (m + sd) || 1; });
+      series = vs[0].map((_, i) => Math.max(...vs.map((v, j) => v[i] / sc[j])));
+    } else series = vs[0];
     const mean = series.reduce((a, b) => a + b, 0) / series.length;
     const sd = Math.sqrt(series.reduce((a, b) => a + (b - mean) * (b - mean), 0) / series.length);
     const thr = mean + (1.2 - 1.6 * sens) * sd;          // sens 0.5 -> media + 0.4 sd
     const period = opts.bpm ? 60 / opts.bpm : 0.6;
-    const minGap = Math.max(0.3, 0.6 * period);
+    const minGap = Math.max(0.18, (opts.gapBeats || 0.3) * period);
     let peaks = [];
     for (let i = 1; i < series.length - 1; i++) {
       if (series[i] > thr && series[i] >= series[i - 1] && series[i] > series[i + 1]) peaks.push({ t: frames[i].t, s: series[i] });

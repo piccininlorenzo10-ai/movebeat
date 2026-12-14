@@ -97,14 +97,29 @@
       <div class="row">
         <button id="poseGo" class="pink">Analizza il corpo nel video</button>
         <label>Mano che conta
-          <select id="hand"><option value="auto" selected>La piu' mossa (automatico)</option><option value="right">Destra</option><option value="left">Sinistra</option><option value="both">Tutte e due</option></select>
+          <select id="hand"><option value="right" selected>Mano destra (col guanto)</option><option value="body">Tutto il corpo</option><option value="both">Tutte e due le mani</option><option value="left">Solo sinistra</option></select>
         </label>
-        <label>Quante mosse<input type="range" id="sens" min="0" max="1" step="0.05" value="0.4"></label>
+        <label>Quante mosse<input type="range" id="sens" min="0" max="1" step="0.05" value="0.8"></label>
         <button id="poseProp">Proponi le mosse</button>
         <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="showSk" checked> Mostra lo scheletro</label>
       </div>
       <div class="hint" id="poseInfo">Il computer guarda il video e segue il corpo (resta tutto sul tuo computer). Dura circa quanto il video; tieni aperta la pagina.</div>
       <div style="height:8px;background:#2a1f45;border-radius:6px;overflow:hidden;display:none" id="poseBarW"><div id="poseBar" style="height:100%;width:0;background:#ff4fa3"></div></div>
+    </div>
+    <div id="fxPanel" style="display:none">
+      <h3 style="margin-top:18px">3. Sfondo e ballerini</h3>
+      <div class="row">
+        <label>Scenografia<select id="fxScene"></select></label>
+        <label>Ballerino<select id="fxDancer"><option value="color" selected>Colorato</option><option value="original">Come nel video</option></select></label>
+        <label>Colore<input type="color" id="fxColor" value="#ff4fa3" style="height:42px;padding:2px"></label>
+        <label>Doppioni<select id="fxDupes"><option value="0" selected>Nessuno</option><option value="1">Due, specchiati e di altri colori</option></select></label>
+      </div>
+      <div class="row">
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxMirror" checked> Specchiato</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxGlow" checked> Contorno luminoso</label>
+      </div>
+      <div id="fxBox" style="max-width:560px"><canvas id="fx" width="560" height="315" style="width:100%;border-radius:14px;background:#12082a"></canvas></div>
+      <div class="hint" id="fxInfo">Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.</div>
     </div>
     <canvas id="cv" width="1200" height="190"></canvas>
     <canvas id="ov" width="1200" height="46"></canvas>
@@ -143,13 +158,14 @@
 <script src="store.js"></script>
 <script src="beats.js"></script>
 <script src="pose-moves.js"></script>
+<script src="effects.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const au = $('vid');
   au.preservesPitch = true;
   let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null, mono = null, monoSr = 0;
-  const S = { poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
+  const S = { mask: null, fx: { scene: 'neon', dancer: 'color', color: '#ff4fa3', mirror: true, glow: true, dupes: 0 }, poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
   const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
 
   function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
@@ -183,7 +199,7 @@
     S.duration = au.duration || 0;
     S.isVideo = !!au.videoWidth;
     $('vidWrap').style.display = S.isVideo ? 'flex' : 'none';
-    $('posePanel').style.display = S.isVideo ? 'block' : 'none';
+    $('posePanel').style.display = S.isVideo ? 'block' : 'none'; showFx();
     $('vidInfo').textContent = S.isVideo ? 'Clicca il video per play/pausa. Il video e\' quello che vedranno i giocatori nel gioco.' : '';
     au.playbackRate = num('rate', 1);
     if (blob.size > 250 * 1024 * 1024) { peaks = null; draw(); return; } // file molto grandi: niente forma d'onda
@@ -201,7 +217,7 @@
   $('file').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      S.poses = null; S.poseDirty = false;
+      S.poses = null; S.poseDirty = false; S.mask = null;
       await loadBlob(f, f.name); S.audioDirty = true;
       if (!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
       say((S.isVideo ? 'Video caricato: ' : 'Canzone caricata: ') + f.name + ' (' + fmt(S.duration) + ')' + (peaks ? '' : ' - senza forma d\'onda'), 'ok');
@@ -369,7 +385,7 @@
       }
     }
     lastCur = cur;
-    drawSkeleton();
+    drawSkeleton(); drawFx();
     draw();
     requestAnimationFrame(loop);
   }
@@ -417,21 +433,23 @@
         poseSay('Preparo il riconoscimento (la prima volta ci mette un po\')...');
         await loadScript('vendor/mediapipe/pose/pose.js');
         poseLib = new window.Pose({ locateFile: (f) => 'vendor/mediapipe/pose/' + f });
-        poseLib.setOptions({ modelComplexity: 1, smoothLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+        poseLib.setOptions({ modelComplexity: 1, enableSegmentation: true, smoothSegmentation: false, smoothLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
         await poseLib.initialize();
       }
       const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(S.audioBlob);
       await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('Non riesco a leggere il video.')); });
       const cv = document.createElement('canvas'), W = Math.min(640, v.videoWidth); cv.width = W; cv.height = Math.round(v.videoHeight * W / v.videoWidth);
-      const cc = cv.getContext('2d'), step = 0.1, frames = []; let res = null; poseLib.onResults((r) => { res = r; });
+      const MW = 192, MH = 108, step = 0.05, total = Math.ceil(v.duration / step), mdata = new Uint8Array(total * MW * MH), mc = document.createElement('canvas'); mc.width = MW; mc.height = MH; const mg = mc.getContext('2d', { willReadFrequently: true });
+      const cc = cv.getContext('2d'), frames = []; let res = null; poseLib.onResults((r) => { res = r; });
       const t0 = performance.now(); let found = 0;
       for (let t = 0; t < v.duration && !cancelPose; t += step) {
         v.currentTime = t; await new Promise((r) => { v.onseeked = r; });
         cc.drawImage(v, 0, 0, cv.width, cv.height); res = null; await poseLib.send({ image: cv });
         const L = res && res.poseLandmarks;
+        if (res && res.segmentationMask) { mg.clearRect(0, 0, MW, MH); mg.drawImage(res.segmentationMask, 0, 0, MW, MH); const md = mg.getImageData(0, 0, MW, MH).data, o = (frames.length) * MW * MH; for (let i = 0; i < MW * MH; i++) mdata[o + i] = md[i * 4]; }
         if (L) found++;
         frames.push({ t: Math.round(t * 1000) / 1000, p: L ? L.map((q) => [Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.visibility * 100) / 100]) : null });
-        const k = frames.length, tot = Math.ceil(v.duration / step), el = (performance.now() - t0) / 1000;
+        const k = frames.length, tot = total, el = (performance.now() - t0) / 1000;
         $('poseBar').style.width = (100 * k / tot) + '%';
         if (k % 5 === 0) poseSay('Analizzo il video: ' + Math.round(100 * k / tot) + '% (mancano circa ' + Math.round(el / k * (tot - k)) + ' secondi)');
       }
@@ -439,6 +457,7 @@
       if (cancelPose) { poseSay('Analisi annullata.'); }
       else {
         S.poses = { step, w: v.videoWidth, h: v.videoHeight, frames }; S.poseDirty = true;
+        S.mask = { w: MW, h: MH, step, data: mdata }; S.maskDirty = true; showFx();
         poseSay('Fatto: ti ho trovato in ' + found + ' fotogrammi su ' + frames.length + '. Ora premi "Proponi le mosse" e poi correggi a mano. Ricorda di salvare.');
       }
     } catch (e) { poseSay('Errore: ' + (e && e.message ? e.message : e)); }
@@ -448,7 +467,7 @@
     if (!S.poses) { poseSay('Prima premi "Analizza il corpo nel video".'); return; }
     if (S.moves.length && !confirm('Ci sono gia\' ' + S.moves.length + ' mosse: le sostituisco con quelle proposte?')) return;
     const frames = S.poses.frames.filter((f) => f.p);
-    const r = PoseMoves.propose(frames, { hand: $('hand').value, sens: num('sens', 0.4), bpm: num('bpm', 0) || undefined, offset: num('offset', 0), snap: false });
+    const r = PoseMoves.propose(frames, { hand: $('hand').value, sens: num('sens', 0.8), bpm: num('bpm', 0) || undefined, offset: num('offset', 0), snap: false });
     S.moves = r.moves.map((m) => ({ id: uid++, t: m.t, g: m.g })); S.sel = null; sortMoves(); counts(); draw();
     poseSay('Proposte ' + r.moves.length + ' mosse (mano ' + (r.hand === 'right' ? 'destra' : r.hand === 'left' ? 'sinistra' : 'tutte e due') + '). Le d\'oro sono i movimenti piu\' forti. Se sono troppe o poche muovi "Quante mosse" e riprova; poi "Aggancia ai battiti" se vuoi.');
   });
@@ -457,11 +476,26 @@
     const w = Math.round(r.width * d), h = Math.round(r.height * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext('2d'); g.clearRect(0, 0, w, h);
     if (!S.poses || !$('showSk').checked || !S.isVideo) return;
-    const i = Math.round(au.currentTime / S.poses.step), f = S.poses.frames[Math.min(S.poses.frames.length - 1, Math.max(0, i))];
-    if (!f || !f.p) return;
+    const FR = S.poses.frames, x = Math.max(0, Math.min(FR.length - 1, au.currentTime / S.poses.step)), i0 = Math.floor(x), i1 = Math.min(FR.length - 1, i0 + 1), u = x - i0;
+    const A = FR[i0], B = FR[i1]; if (!A || !A.p) return;
+    const f = { p: B && B.p ? A.p.map((a, k) => [a[0] + (B.p[k][0] - a[0]) * u, a[1] + (B.p[k][1] - a[1]) * u, Math.min(a[2], B.p[k][2])]) : A.p };
     g.lineWidth = 3 * d; g.strokeStyle = '#3df2ff'; g.fillStyle = '#ff4fa3';
     for (const [a, b] of BONES) { const p = f.p[a], q = f.p[b]; if (p[2] < 0.3 || q[2] < 0.3) continue; g.beginPath(); g.moveTo(p[0] * w, p[1] * h); g.lineTo(q[0] * w, q[1] * h); g.stroke(); }
     for (const k of [15, 16]) { const p = f.p[k]; if (p[2] >= 0.3) { g.beginPath(); g.arc(p[0] * w, p[1] * h, 6 * d, 0, 7); g.fill(); } }
+  }
+
+  // ---------------- effetti ----------------
+  let fxr = null;
+  for (const k in MoveFx.SCENES) { const o = document.createElement('option'); o.value = k; o.textContent = MoveFx.SCENES[k]; $('fxScene').appendChild(o); }
+  function readFx() { S.fx = { scene: $('fxScene').value, dancer: $('fxDancer').value, color: $('fxColor').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value }; }
+  function writeFx() { $('fxScene').value = S.fx.scene; $('fxDancer').value = S.fx.dancer; $('fxColor').value = S.fx.color; $('fxMirror').checked = !!S.fx.mirror; $('fxGlow').checked = !!S.fx.glow; $('fxDupes').value = S.fx.dupes ? '1' : '0'; }
+  function showFx() { $('fxPanel').style.display = S.isVideo ? 'block' : 'none'; $('fxInfo').textContent = S.mask ? 'Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.' : 'Per vedere gli effetti premi prima "Analizza il corpo nel video": serve a ritagliare il ballerino.'; }
+  for (const id of ['fxScene', 'fxDancer', 'fxColor', 'fxMirror', 'fxGlow', 'fxDupes']) $(id).addEventListener('input', () => { readFx(); S.fxDirty = true; });
+  writeFx();
+  function drawFx() {
+    if (!S.isVideo || $('fxPanel').style.display === 'none') return;
+    if (!fxr) fxr = MoveFx.create($('fx'));
+    fxr.draw({ video: S.mask ? au : null, t: au.currentTime, mask: S.mask, bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx });
   }
 
   // ---------------- salvataggio ----------------
@@ -470,7 +504,7 @@
       id: S.id || MoveStore.newId(),
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
-      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })),
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx,
       hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
@@ -481,6 +515,7 @@
       await MoveStore.save(c);
       if (S.audioBlob && S.audioDirty) { await MoveStore.saveAudio(c.id, S.audioBlob); S.audioDirty = false; }
       if (S.poses && S.poseDirty) { await MoveStore.savePose(c.id, S.poses); S.poseDirty = false; }
+      if (S.mask && S.maskDirty) { await MoveStore.saveMask(c.id, S.mask); S.maskDirty = false; }
       say('Coreografia salvata: "' + c.title + '" (' + c.moves.length + ' mosse, ' + c.moves.filter((m) => m.g).length + " d'oro).", 'ok');
       refreshList();
     } catch (e) { say('Non sono riuscito a salvare: ' + (e && e.message ? e.message : e), 'err'); }
@@ -493,7 +528,8 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false;
+    S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
+    S.fx = Object.assign({ scene: 'neon', dancer: 'color', color: '#ff4fa3', mirror: true, glow: true, dupes: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }
     else { S.audioBlob = null; S.duration = c.duration || 0; peaks = null; say('Aperta "' + c.title + '", ma il video o la canzone non ci sono: scegli di nuovo il file per poterli vedere e ascoltare.', 'err'); draw(); }
@@ -532,7 +568,7 @@
     e.target.value = '';
   });
 
-  window.__mbEditor = { S, au, peaks: () => peaks, wait: () => poseBusy };
+  window.__mbEditor = { drawFx, S, au, peaks: () => peaks, wait: () => poseBusy };
   refreshList(); draw();
 })();
 </script>
