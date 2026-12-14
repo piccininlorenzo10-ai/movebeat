@@ -107,12 +107,14 @@
       <div style="height:8px;background:#2a1f45;border-radius:6px;overflow:hidden;display:none" id="poseBarW"><div id="poseBar" style="height:100%;width:0;background:#ff4fa3"></div></div>
     </div>
     <div id="fxPanel" style="display:none">
-      <h3 style="margin-top:18px">3. Sfondo e ballerini</h3>
+      <h3 style="margin-top:18px">3. Sfondo e vestiti dei ballerini</h3>
+      <div class="hint" id="fxCount"></div>
       <div class="row">
+        <label>Tema pronto<select id="fxTheme"></select></label>
         <label>Scenografia<select id="fxScene"></select></label>
-        <label>Ballerino<select id="fxDancer"><option value="color" selected>Colorato</option><option value="original">Come nel video</option></select></label>
-        <label>Colore<input type="color" id="fxColor" value="#ff4fa3" style="height:42px;padding:2px"></label>
-        <label>Doppioni<select id="fxDupes"><option value="0" selected>Nessuno</option><option value="1">Due, specchiati e di altri colori</option></select></label>
+        <label>Vestito<select id="fxOutfit"></select></label>
+        <label>Doppioni<select id="fxDupes"><option value="0" selected>Nessuno</option><option value="1">Due, specchiati e con altri vestiti</option></select></label>
+        <button id="fxRand" class="pink" style="margin-top:18px">Sorprendimi</button>
       </div>
       <div class="row">
         <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxMirror" checked> Specchiato</label>
@@ -165,7 +167,7 @@
   const au = $('vid');
   au.preservesPitch = true;
   let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null, mono = null, monoSr = 0;
-  const S = { mask: null, fx: { scene: 'neon', dancer: 'color', color: '#ff4fa3', mirror: true, glow: true, dupes: 0 }, poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
+  const S = { mask: null, fx: { scene: '0:0', outfit: '0:0', mirror: true, glow: true, dupes: 0 }, poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
   const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
 
   function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
@@ -486,11 +488,23 @@
 
   // ---------------- effetti ----------------
   let fxr = null;
-  for (const k in MoveFx.SCENES) { const o = document.createElement('option'); o.value = k; o.textContent = MoveFx.SCENES[k]; $('fxScene').appendChild(o); }
-  function readFx() { S.fx = { scene: $('fxScene').value, dancer: $('fxDancer').value, color: $('fxColor').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value }; }
-  function writeFx() { $('fxScene').value = S.fx.scene; $('fxDancer').value = S.fx.dancer; $('fxColor').value = S.fx.color; $('fxMirror').checked = !!S.fx.mirror; $('fxGlow').checked = !!S.fx.glow; $('fxDupes').value = S.fx.dupes ? '1' : '0'; }
-  function showFx() { $('fxPanel').style.display = S.isVideo ? 'block' : 'none'; $('fxInfo').textContent = S.mask ? 'Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.' : 'Per vedere gli effetti premi prima "Analizza il corpo nel video": serve a ritagliare il ballerino.'; }
-  for (const id of ['fxScene', 'fxDancer', 'fxColor', 'fxMirror', 'fxGlow', 'fxDupes']) $(id).addEventListener('input', () => { readFx(); S.fxDirty = true; });
+  function fill(sel, list, fams, first) {
+    const el = $(sel); el.innerHTML = '';
+    if (first) { const o = document.createElement('option'); o.value = first[0]; o.textContent = first[1]; el.appendChild(o); }
+    let g = null, lastF = -1;
+    for (const it of list) { if (it.f !== lastF) { g = document.createElement('optgroup'); g.label = fams[it.f]; el.appendChild(g); lastF = it.f; } const o = document.createElement('option'); o.value = it.id; o.textContent = it.name; g.appendChild(o); }
+  }
+  fill('fxScene', MoveFx.SCENES, MoveFx.SCENE_FAMS); fill('fxOutfit', MoveFx.OUTFITS, MoveFx.OUTFIT_FAMS, ['original', 'Come nel video (senza vestito)']);
+  { const el = $('fxTheme'); const o = document.createElement('option'); o.value = ''; o.textContent = '(scelta libera)'; el.appendChild(o); for (const t of MoveFx.THEMES) { const q = document.createElement('option'); q.value = t.id; q.textContent = t.name; el.appendChild(q); } }
+  $('fxCount').textContent = MoveFx.SCENES.length + ' scenografie e ' + MoveFx.OUTFITS.length + ' vestiti tra cui scegliere, piu\' ' + MoveFx.THEMES.length + ' temi gia\' pronti (scenografia + vestito abbinati).';
+  function readFx() { S.fx = { scene: $('fxScene').value, outfit: $('fxOutfit').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value }; }
+  function writeFx() {
+    const f = S.fx; if (f.dancer === 'original') f.outfit = 'original'; if (!/^\d+:\d+$/.test(f.scene || '')) f.scene = '0:0'; if (f.outfit !== 'original' && !/^\d+:\d+$/.test(f.outfit || '')) f.outfit = '0:0';
+    $('fxScene').value = f.scene; $('fxOutfit').value = f.outfit; $('fxMirror').checked = !!f.mirror; $('fxGlow').checked = !!f.glow; $('fxDupes').value = f.dupes ? '1' : '0'; $('fxTheme').value = '';
+  }
+  for (const id of ['fxScene', 'fxOutfit', 'fxMirror', 'fxGlow', 'fxDupes']) $(id).addEventListener('input', () => { readFx(); S.fxDirty = true; if (id === 'fxScene' || id === 'fxOutfit') $('fxTheme').value = ''; });
+  $('fxTheme').addEventListener('input', () => { const t = MoveFx.THEMES.find((x) => x.id === $('fxTheme').value); if (!t) return; S.fx.scene = t.scene; S.fx.outfit = t.outfit; S.fx.dupes = t.dupes; const th = $('fxTheme').value; writeFx(); $('fxTheme').value = th; });
+  $('fxRand').addEventListener('click', () => { const A = MoveFx.SCENES, B = MoveFx.OUTFITS; S.fx.scene = A[Math.floor(Math.random() * A.length)].id; S.fx.outfit = B[Math.floor(Math.random() * B.length)].id; writeFx(); });
   writeFx();
   function drawFx() {
     if (!S.isVideo || $('fxPanel').style.display === 'none') return;
@@ -529,7 +543,7 @@
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
     S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
-    S.fx = Object.assign({ scene: 'neon', dancer: 'color', color: '#ff4fa3', mirror: true, glow: true, dupes: 0 }, c.fx || {}); writeFx();
+    S.fx = Object.assign({ scene: '0:0', outfit: '0:0', mirror: true, glow: true, dupes: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }
     else { S.audioBlob = null; S.duration = c.duration || 0; peaks = null; say('Aperta "' + c.title + '", ma il video o la canzone non ci sono: scegli di nuovo il file per poterli vedere e ascoltare.', 'err'); draw(); }
