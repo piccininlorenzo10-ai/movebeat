@@ -517,6 +517,21 @@
     fxr.draw({ video: S.mask ? au : null, t: au.currentTime, mask: S.mask, pose: poseAt(au.currentTime), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx });
   }
 
+  // ---------------- copertina per la scelta canzoni ----------------
+  async function makeCover() {
+    if (!S.isVideo || !S.audioBlob) return null;
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(S.audioBlob);
+    try {
+      await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; });
+      const t = Math.min(v.duration * 0.3, Math.max(0, v.duration - 0.5)); v.currentTime = t; await new Promise((r) => { v.onseeked = r; });
+      const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400; const g = cv.getContext('2d');
+      const tmp = document.createElement('canvas'); tmp.width = 640; tmp.height = 360;
+      if (S.mask) MoveFx.create(tmp).draw({ video: v, t, mask: S.mask, pose: poseAt(t), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx }); else tmp.getContext('2d').drawImage(v, 0, 0, 640, 360);
+      g.drawImage(tmp, (640 - 360) / 2 + (S.mask ? 0 : 0), 0, 360, 360, 0, 0, 400, 400); // quadrato dal centro
+      return cv.toDataURL('image/jpeg', 0.78);
+    } catch (e) { return null; } finally { URL.revokeObjectURL(v.src); }
+  }
+
   // ---------------- salvataggio ----------------
   function currentChoreo() {
     return {
@@ -530,7 +545,7 @@
   $('save').addEventListener('click', async () => {
     if (!S.moves.length) { say('Segna almeno una mossa prima di salvare.', 'err'); return; }
     try {
-      const c = currentChoreo(); S.id = c.id;
+      const c = currentChoreo(); S.id = c.id; const cov = await makeCover(); if (cov) S.cover = cov; if (S.cover) c.cover = S.cover;
       await MoveStore.save(c);
       if (S.audioBlob && S.audioDirty) { await MoveStore.saveAudio(c.id, S.audioBlob); S.audioDirty = false; }
       if (S.poses && S.poseDirty) { await MoveStore.savePose(c.id, S.poses); S.poseDirty = false; }
@@ -547,7 +562,7 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
+    S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
     S.fx = Object.assign({ scene: '0:0', outfit: 'o0', mirror: true, glow: true, dupes: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

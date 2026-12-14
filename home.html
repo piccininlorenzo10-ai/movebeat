@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoveBeat</title>
+<style>
+  :root { --bg:#12052e; --pink:#ff4fa3; --cyan:#3df2ff; --gold:#ffd21f; --text:#fff; --muted:#c9bcff; --panel:#ffffff14; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  #bg { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(1.1); }
+  #shade { position:fixed; inset:0; background:radial-gradient(ellipse at 50% 40%, #0000 0%, #0a0220cc 100%); pointer-events:none; }
+  section { position:fixed; inset:0; display:none; flex-direction:column; padding:3.5vh 4vw; }
+  section.on { display:flex; animation:in .35s ease-out; }
+  @keyframes in { from { opacity:0; transform:scale(1.03); } to { opacity:1; transform:none; } }
+  .wordmark { font-weight:900; font-style:italic; letter-spacing:-1px; line-height:.9; transform:skewX(-8deg); text-shadow:0 .06em 0 #0008, 0 0 .5em #ff4fa388; }
+  .wordmark b { color:var(--pink); text-shadow:0 .06em 0 #5d0a3a, 0 0 .5em #ff4fa3; }
+  #logoImg { max-width:60vw; max-height:26vh; display:none; filter:drop-shadow(0 0 20px #ff4fa388); }
+
+  /* home */
+  #s-home { align-items:center; justify-content:center; gap:5vh; text-align:center; }
+  #s-home .wordmark { font-size:min(15vw, 22vh); }
+  #s-home .tag { color:var(--muted); font-size:min(2.4vw,3vh); letter-spacing:.3em; text-transform:uppercase; margin-top:-3vh; }
+  .menu { display:flex; flex-direction:column; gap:1.8vh; width:min(560px,86vw); }
+  .mbtn { font:inherit; font-weight:900; font-size:min(5vw,4.4vh); font-style:italic; text-transform:uppercase; letter-spacing:.04em; color:#fff; padding:1.6vh 2vw; border:0; border-radius:999px; background:#ffffff1f; box-shadow:0 .6vh 0 #0006; cursor:pointer; transition:transform .15s, background .15s; }
+  .mbtn small { display:block; font-size:.38em; font-weight:600; font-style:normal; letter-spacing:.08em; color:var(--muted); text-transform:none; margin-top:.2em; }
+  .mbtn.sel, .mbtn:hover { transform:scale(1.07) skewX(-4deg); background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .8vh 0 #7b0f56, 0 0 30px #ff4fa388; }
+  .mbtn.sel small, .mbtn:hover small { color:#ffe6f5; }
+  #s-songs { padding-bottom:7vh; }
+  .hint { position:fixed; bottom:2.2vh; left:0; right:0; text-align:center; color:var(--muted); font-size:max(12px,1.9vh); }
+  kbd { background:#ffffff26; border-radius:6px; padding:1px 8px; font:inherit; font-weight:700; }
+
+  /* canzoni */
+  .top { display:flex; align-items:center; justify-content:space-between; gap:2vw; }
+  .top .wordmark { font-size:min(6vw,7vh); }
+  .top h2 { margin:0; font-size:min(4.4vw,4.6vh); font-style:italic; text-transform:uppercase; letter-spacing:.05em; text-shadow:0 .4vh 0 #0008; }
+  .back { font:inherit; font-weight:800; color:#fff; background:#ffffff26; border:0; border-radius:999px; padding:1vh 2.2vw; cursor:pointer; }
+  #carWrap { position:relative; flex:1; min-height:0; overflow:hidden; }
+  #track { position:absolute; top:50%; left:0; display:flex; gap:2.4vw; align-items:center; transition:transform .38s cubic-bezier(.2,.8,.2,1); will-change:transform; }
+  .card { flex:none; width:min(22vw,34vh); aspect-ratio:1; border-radius:2vh; overflow:hidden; position:relative; cursor:pointer; opacity:.55; transform:scale(.82); transition:transform .38s, opacity .38s, box-shadow .38s; background:#2a1a5e; box-shadow:0 1vh 3vh #0008; }
+  .card.on { opacity:1; transform:scale(1.18); box-shadow:0 0 0 .6vh var(--pink), 0 0 6vh #ff4fa3aa, 0 2vh 4vh #000a; z-index:2; }
+  .card img, .card .gen { width:100%; height:100%; object-fit:cover; display:block; }
+  .card .gen { display:flex; align-items:center; justify-content:center; font-size:min(8vw,12vh); font-weight:900; font-style:italic; color:#fff9; }
+  .card .cap { position:absolute; left:0; right:0; bottom:0; padding:5vh 1vw 1.2vh; background:linear-gradient(#0000,#000c); font-weight:800; font-size:min(1.7vw,2.6vh); text-shadow:0 2px 0 #000a; }
+  .card .cap small { display:block; font-weight:600; opacity:.8; font-size:.8em; }
+  .card .crown { position:absolute; top:1vh; right:1vh; display:flex; gap:2px; font-size:min(1.6vw,2.4vh); }
+  #info { display:flex; align-items:center; justify-content:space-between; gap:2vw; background:#0a0226b8; border-radius:2.4vh; padding:2vh 2.4vw; backdrop-filter:blur(6px); margin-top:1vh; }
+  #info h3 { margin:0; font-size:min(3.4vw,4vh); font-style:italic; text-transform:uppercase; }
+  #info .art { color:var(--muted); font-size:min(1.8vw,2.4vh); }
+  .chips { display:flex; flex-wrap:wrap; gap:1vh 1.2vw; margin-top:1.2vh; }
+  .chip { background:#ffffff1c; border-radius:999px; padding:.6vh 1.2vw; font-size:min(1.7vw,2.3vh); font-weight:700; }
+  .chip.gold { color:var(--gold); } .chip i { font-style:normal; color:var(--muted); font-weight:600; margin-right:.4em; }
+  .dots { letter-spacing:3px; } .dots .off { opacity:.25; }
+  .best { text-align:right; } .best .pts { font-size:min(3.4vw,4.4vh); font-weight:900; font-style:italic; }
+  .stars { font-size:min(2.6vw,3.6vh); letter-spacing:3px; } .stars .on { color:var(--gold); text-shadow:0 0 10px #ffb400; } .stars .off { color:#ffffff33; }
+  .stars.super .on { color:#46e6ff; text-shadow:0 0 12px #00c8ff; } .stars.mega .on { color:#e060ff; text-shadow:0 0 14px #ff4fd8; }
+  .play { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(3.2vw,4vh); color:#fff; padding:1.6vh 3vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; white-space:nowrap; }
+  .play:active { transform:translateY(.4vh); }
+  #empty { margin:auto; text-align:center; max-width:640px; display:none; }
+  #empty h3 { font-size:min(4vw,5vh); font-style:italic; text-transform:uppercase; margin:0 0 1vh; } #empty p { color:var(--muted); font-size:min(2vw,2.6vh); }
+
+  /* punteggi */
+  .sheet { background:#0a0226cc; border-radius:2.4vh; padding:2.4vh 2.6vw; margin:2vh auto 0; width:min(1100px,100%); overflow:auto; backdrop-filter:blur(6px); display:grid; grid-template-columns:1fr 1fr; gap:3vw; }
+  @media (max-width:800px){ .sheet { grid-template-columns:1fr; } }
+  .sheet h4 { margin:0 0 1.2vh; font-size:min(2.4vw,3vh); font-style:italic; text-transform:uppercase; color:var(--pink); }
+  .sheet table { width:100%; border-collapse:collapse; font-size:min(1.9vw,2.5vh); } .sheet td { padding:.7vh 0; border-bottom:1px solid #ffffff1f; } .sheet td:last-child { text-align:right; font-weight:700; }
+  .j-X { color:#ff5a5a; } .j-OK { color:#46c8ff; } .j-BENE { color:#7dff7a; } .j-SUPER { color:#ff4fd8; } .j-PERFETTO { color:var(--gold); } .j-ORO { color:var(--gold); text-shadow:0 0 10px #ffb400; }
+  .big13 { font-size:min(6vw,9vh); font-weight:900; font-style:italic; color:var(--gold); text-shadow:0 .5vh 0 #7a5a00; }
+  .toast { position:fixed; left:50%; bottom:6vh; transform:translateX(-50%); background:#0a0226f0; border:2px solid var(--pink); border-radius:2vh; padding:1.6vh 2.4vw; font-size:min(2vw,2.6vh); display:none; z-index:9; max-width:80vw; text-align:center; }
+</style>
+</head>
+<body>
+<canvas id="bg" width="640" height="360"></canvas><div id="shade"></div>
+
+<section id="s-home" class="on">
+  <img id="logoImg" src="logo.png" alt="MoveBeat">
+  <div class="wordmark" id="wm">Move<b>Beat</b></div>
+  <div class="tag">Il tuo balletto, i tuoi amici</div>
+  <div class="menu" id="menu">
+    <button class="mbtn" data-go="songs">Gioca<small>scegli la canzone e balla</small></button>
+    <button class="mbtn" data-href="editor.html">Coreografie<small>crea e modifica i balletti</small></button>
+    <button class="mbtn" data-href="index.html">Telefoni<small>collega e prova i controller</small></button>
+    <button class="mbtn" data-go="score">Punteggi<small>stelle, giudizi e mosse d'oro</small></button>
+  </div>
+  <div class="hint"><kbd>&uarr;</kbd><kbd>&darr;</kbd> per muoverti &middot; <kbd>Invio</kbd> per scegliere</div>
+</section>
+
+<section id="s-songs">
+  <div class="top"><button class="back" data-go="home">&larr; Indietro</button><h2>Scegli la canzone</h2><div class="wordmark">Move<b>Beat</b></div></div>
+  <div id="carWrap"><div id="track"></div>
+    <div id="empty"><h3>Nessun balletto ancora</h3><p>Crea la tua prima coreografia nell'editor: carica il video, trova i battiti e segna le mosse.</p><p><button class="play" data-href="editor.html">Apri l'editor</button></p></div>
+  </div>
+  <div id="info">
+    <div><h3 id="iTitle"></h3><div class="art" id="iArtist"></div><div class="chips" id="iChips"></div></div>
+    <div class="best"><div class="art">Miglior punteggio</div><div class="pts" id="iBest">&ndash;</div><div class="stars" id="iStars"></div></div>
+    <button class="play" id="playBtn">Balla!</button>
+  </div>
+  <div class="hint"><kbd>&larr;</kbd><kbd>&rarr;</kbd> per scorrere &middot; <kbd>Invio</kbd> per ballare &middot; <kbd>Esc</kbd> indietro</div>
+</section>
+
+<section id="s-score">
+  <div class="top"><button class="back" data-go="home">&larr; Indietro</button><h2>Come si fanno i punti</h2><div class="wordmark">Move<b>Beat</b></div></div>
+  <div class="sheet">
+    <div><h4>Stelle</h4><table id="tStars"></table><p style="color:var(--muted);margin:1.4vh 0 0">Il massimo di ogni canzone e' sempre</p><div class="big13">13.333</div></div>
+    <div><h4>Giudizi</h4><table id="tJudge"></table><p style="color:var(--muted);margin:1.4vh 0 0">I punti di ogni mossa dipendono da quanto sei preciso. Le mosse d'oro valgono da 3 a 5 mosse normali; se le sbagli compare la X d'oro.</p></div>
+  </div>
+</section>
+<div class="toast" id="toast"></div>
+
+<script src="store.js"></script>
+<script src="score.js"></script>
+<script src="effects.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let screen = 'home', songs = [], idx = 0, menuIdx = 0;
+  const BG = { home: '0:0', songs: '2:0', score: '4:0' };
+
+  // sfondo animato (le scenografie del gioco)
+  const fx = MoveFx.create($('bg')); const t0 = performance.now();
+  (function loop() { fx.draw({ t: (performance.now() - t0) / 1000, bpm: 112, offset: 0, opts: { scene: BG[screen] } }); requestAnimationFrame(loop); })();
+
+  // logo: se c'e' logo.png lo usa, altrimenti la scritta
+  const li = $('logoImg'); li.onload = () => { li.style.display = 'block'; $('wm').style.display = 'none'; };
+  li.src = 'logo.png?' + 1;
+
+  function go(name) { screen = name; $('toast').style.display = 'none'; for (const id of ['home', 'songs', 'score']) $('s-' + id).classList.toggle('on', id === name); if (name === 'songs') loadSongs(); }
+  function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (e.style.display = 'none'), 4200); }
+
+  // menu
+  const btns = [...document.querySelectorAll('#menu .mbtn')];
+  function selMenu(i) { menuIdx = (i + btns.length) % btns.length; btns.forEach((b, k) => b.classList.toggle('sel', k === menuIdx)); }
+  selMenu(0);
+  document.body.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go],[data-href]'); if (!b) return;
+    if (b.dataset.go) go(b.dataset.go); else location.href = b.dataset.href;
+  });
+  btns.forEach((b, i) => b.addEventListener('mouseenter', () => selMenu(i)));
+
+  // punteggi
+  function stars(n, tier) { let h = ''; for (let i = 0; i < 5; i++) h += '<span class="' + (i < n ? 'on' : 'off') + '">&#9733;</span>'; return h; }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  $('tStars').innerHTML = MoveScore.STAR_AT.map((p, i) => '<tr><td><span class="stars">' + stars(i + 1) + '</span></td><td>' + fmt(p) + '</td></tr>').join('')
+    + '<tr><td><span class="stars super">' + stars(5) + '</span> Superstar</td><td>da ' + fmt(MoveScore.SUPERSTAR) + '</td></tr>'
+    + '<tr><td><span class="stars mega">' + stars(5) + '</span> Megastar</td><td>da ' + fmt(MoveScore.MEGASTAR) + '</td></tr>';
+  const JD = { X: ['X', 'sbagliata: 0%'], OK: ['OK', '15% - 30%'], BENE: ['BENE', '40% - 65%'], SUPER: ['SUPER', '70% - 85%'], PERFETTO: ['PERFETTO', '85% - 100%'] };
+  $('tJudge').innerHTML = Object.keys(JD).map((k) => '<tr><td class="j-' + k + '"><b>' + JD[k][0] + '</b></td><td>' + JD[k][1] + '</td></tr>').join('')
+    + '<tr><td class="j-ORO"><b>MOSSA D\'ORO</b></td><td>300% - 500%</td></tr>';
+
+  // canzoni
+  function best() { try { return JSON.parse(localStorage.getItem('mb_best') || '{}'); } catch (e) { return {}; } }
+  async function loadSongs() {
+    try { songs = await MoveStore.list(); } catch (e) { songs = []; }
+    const B = best(), tr = $('track'); tr.innerHTML = '';
+    $('empty').style.display = songs.length ? 'none' : 'block'; $('info').style.visibility = songs.length ? 'visible' : 'hidden'; tr.style.display = songs.length ? 'flex' : 'none';
+    songs.forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'card';
+      const cover = c.cover ? '<img alt="" src="' + c.cover + '">' : '<div class="gen" style="background:linear-gradient(135deg,hsl(' + ((i * 67 + 300) % 360) + ',70%,45%),hsl(' + ((i * 67 + 340) % 360) + ',80%,25%))">&#9835;</div>';
+      const b = B[c.id], st = b ? MoveScore.starsFor(b.score) : null;
+      d.innerHTML = cover + '<div class="cap">' + esc(c.title) + '<small>' + esc(c.artist || '') + '</small></div>' + (st ? '<div class="crown stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : '') + '">' + stars(st.stars) + '</div>' : '');
+      d.addEventListener('click', () => { if (i === idx) play(); else sel(i); });
+      tr.appendChild(d);
+    });
+    idx = Math.min(idx, Math.max(0, songs.length - 1)); sel(idx, true);
+  }
+  function sel(i, instant) {
+    if (!songs.length) return; idx = (i + songs.length) % songs.length;
+    const cards = [...$('track').children], wrap = $('carWrap'), c = cards[idx]; cards.forEach((e, k) => e.classList.toggle('on', k === idx));
+    const tr = $('track'); if (instant) tr.style.transition = 'none';
+    tr.style.transform = 'translate(' + (wrap.clientWidth / 2 - (c.offsetLeft + c.offsetWidth / 2)) + 'px,-50%)'; if (instant) { void tr.offsetWidth; tr.style.transition = ''; }
+    const s = songs[idx], b = best()[s.id], per = s.moves.length / Math.max(10, s.duration) * 60, df = MoveScore.difficulty(s.moves, s.duration), gold = s.moves.filter((m) => m.g).length;
+    $('iTitle').textContent = s.title; $('iArtist').textContent = s.artist || '';
+    let dots = ''; for (let k = 1; k <= 5; k++) dots += '<span class="' + (k <= df ? '' : 'off') + '">&#9679;</span>';
+    const mm = Math.floor(s.duration / 60), ss = String(Math.round(s.duration % 60)).padStart(2, '0');
+    $('iChips').innerHTML = '<span class="chip"><i>BPM</i>' + Math.round(s.bpm) + '</span><span class="chip"><i>Mosse</i>' + s.moves.length + '</span><span class="chip gold"><i>Oro</i>' + gold + '</span><span class="chip"><i>Durata</i>' + mm + ':' + ss + '</span><span class="chip"><i>Difficolta\'</i><span class="dots">' + dots + '</span></span>';
+    if (b) { const st = MoveScore.starsFor(b.score); $('iBest').textContent = fmt(b.score); $('iStars').className = 'stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : ''); $('iStars').innerHTML = stars(st.stars); }
+    else { $('iBest').textContent = '–'; $('iStars').innerHTML = stars(0); $('iStars').className = 'stars'; }
+  }
+  function play() { const s = songs[idx]; if (!s) return; try { sessionStorage.setItem('mb_song', s.id); } catch (e) {} toast('"' + s.title + '" e\' pronta. La schermata di gioco e\' il prossimo passo da costruire.'); }
+  $('playBtn').addEventListener('click', play);
+  window.addEventListener('resize', () => sel(idx, true));
+
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (screen === 'home') { if (k === 'ArrowDown') selMenu(menuIdx + 1); else if (k === 'ArrowUp') selMenu(menuIdx - 1); else if (k === 'Enter') btns[menuIdx].click(); }
+    else if (screen === 'songs') { if (k === 'ArrowRight') sel(idx + 1); else if (k === 'ArrowLeft') sel(idx - 1); else if (k === 'Enter') play(); else if (k === 'Escape' || k === 'Backspace') go('home'); }
+    else if (k === 'Escape' || k === 'Backspace') go('home');
+  });
+  window.__mbHome = { go, sel, songs: () => songs };
+})();
+</script>
+</body>
+</html>
