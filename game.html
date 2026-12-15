@@ -81,7 +81,7 @@
   const vid = $('vid'), stage = $('stage'), sg = stage.getContext('2d');
   let choreo = null, mask = null, poses = null, fxr = null, moves = [], players = [], room = null, state = 'loading', playT0 = 0, bestSong = null;
   const sync = { perf: 0, vt: 0 }; // legame tra orologio del computer e tempo del video
-  const SENS = 3, WIN = 0.3; // soglia colpo e finestra (secondi) intorno a ogni mossa
+  const SENS = 3, WIN = MoveScore.WIN; // soglia colpo e finestra (secondi) intorno a ogni mossa
 
   // ---------- caricamento ----------
   async function load() {
@@ -105,7 +105,7 @@
     const kb = !list.length;
     if (kb) list = [{ id: 'kb1', name: 'Tastiera', color: '#ff4fa3', lat: 0 }];
     players = list.slice(0, 4).map(mkPlayer);
-    for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 190, onPeak: (t, v) => onHit(p, t, v) }); }
+    for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 150, onPeak: (t, v) => onHit(p, t, v) }); }
     $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-4 = colpo' : '';
     let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
     if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: () => {}, onSamples: (pid, b) => { const p = players.find((x) => x.id === pid); if (!p) return; const now = performance.now(); for (const s of b.s) p.tr.feed(now - (b.e - s[0]), s[1], s[2], s[3]); } }); } catch (e) { $('keys').textContent = e.message; } }
@@ -127,11 +127,14 @@
     if (state !== 'play') return;
     const tp = videoTimeAt(perfT - p.lat);
     let best = null, bd = 9;
-    for (const m of moves) { if (m.done) continue; const d = Math.abs(m.t - tp); if (d < bd && d <= WIN) { bd = d; best = m; } }
-    if (!best) return;
-    const ts = Math.max(0, Math.min(100, 100 - (bd * 1000 - 40) / 260 * 100)), k = Math.max(0, Math.min(1, strength / (SENS * 3)));
+    for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
+    if (!best || bd > WIN) { p.run.penalize(); p.target = p.run.score; return; } // colpo a vuoto: costa punti
+    if (best.fin && best.fin[p.id]) { p.run.penalize(); p.target = p.run.score; return; }
+    const ts = MoveScore.timing(bd), k = Math.max(0, Math.min(1, strength / (SENS * 3)));
     let acc = ts * (0.7 + 0.3 * k); if (best.g && k < 0.5) acc *= 0.7;
-    const slot = best.slots || (best.slots = {}); if (!(p.id in slot) || acc > slot[p.id].acc) slot[p.id] = { acc };
+    const slot = best.slots || (best.slots = {});
+    if (p.id in slot) p.run.penalize(); // secondo colpo sulla stessa mossa: costa, vale solo il migliore
+    if (!(p.id in slot) || acc > slot[p.id].acc) slot[p.id] = { acc };
     if (acc >= 85) finalize(p, best);
   }
   function finalize(p, m) {

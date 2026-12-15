@@ -111,11 +111,11 @@
       <canvas id="cv"></canvas>
     </div>
     <div class="legend">
-      <span style="color:var(--x)">X 0</span>
-      <span style="color:var(--ok)">OK 50</span>
-      <span style="color:var(--bene)">BENE 100</span>
-      <span style="color:var(--super)">SUPER 150</span>
-      <span style="color:var(--perfetto)">PERFETTO 200</span>
+      <span style="color:var(--x)">X 0%</span>
+      <span style="color:var(--ok)">OK 15-30%</span>
+      <span style="color:var(--bene)">BENE 40-65%</span>
+      <span style="color:var(--super)">SUPER 70-85%</span>
+      <span style="color:var(--perfetto)">PERFETTO 85-100%</span>
     </div>
   </section>
 </main>
@@ -129,10 +129,10 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const JUDGE = [
-    { key:'PERFETTO', max:70,  pts:200, color:'var(--perfetto)' },
-    { key:'SUPER',    max:120, pts:150, color:'var(--super)' },
-    { key:'BENE',     max:180, pts:100, color:'var(--bene)' },
-    { key:'OK',       max:250, pts:50,  color:'var(--ok)' },
+    { key:'PERFETTO', max:70,  pts:100, color:'var(--perfetto)' },
+    { key:'SUPER',    max:120, pts:77, color:'var(--super)' },
+    { key:'BENE',     max:180, pts:52, color:'var(--bene)' },
+    { key:'OK',       max:250, pts:22,  color:'var(--ok)' },
   ];
   const MISS = { key:'X', pts:0, color:'var(--x)' };
   const LEVELS = [ // come in Just Dance: 2000/4000/6000/8000/10000 punti, Superstar 11000, Megastar 12000 (su 13333)
@@ -354,7 +354,7 @@
 
   function finishTest() {
     if (test.calib) { finishCalib(); return; }
-    const maxPts = test.beats * 200;
+    const maxPts = test.beats * 100;
     const lines = [];
     for (const p of players.values()) {
       const pct = p.points / maxPts;
@@ -435,7 +435,7 @@
       p.el.querySelector('.stat').innerHTML = `${p.rate} misure/s<br>${p.peaks} colpi<br>picco ${pk.toFixed(1)}${p.lat ? `<br>ritardo ${p.lat > 0 ? '+' : ''}${p.lat} ms` : ''}`;
       if (test) {
         const done = Math.max(0, Math.min(test.beats, Math.floor((now - test.t0) / test.period) - test.countIn + 1));
-        const pct = done ? p.points / (done * 200) : 0;
+        const pct = done ? p.points / (done * 100) : 0;
         const s = starsHtml(pct);
         const st = p.el.querySelector('.stars'); st.innerHTML = s.h; st.className = 'stars ' + s.cls;
       }
