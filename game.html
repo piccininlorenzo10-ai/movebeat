@@ -13,8 +13,12 @@
   #vig { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%, #0000 55%, #0009 100%); }
   #goldflash { position:fixed; inset:0; pointer-events:none; opacity:0; box-shadow:inset 0 0 12vh 2vh #ffd21f; transition:opacity .5s; }
   /* bandierine */
-  #flags { position:fixed; top:0; left:0; right:0; display:flex; justify-content:center; gap:1.6vw; padding:0 2vw; pointer-events:none; }
-  .flag { width:min(20vw,36vh); border-radius:0 0 3vh 3vh; padding:1.2vh .6vw 1.4vh; background:linear-gradient(#1a0a4acc,#12053ad9); border-top:1.2vh solid var(--c); box-shadow:0 1vh 3vh #0009; display:flex; flex-direction:column; align-items:center; gap:.3vh; position:relative; }
+  #flags { --n:4; position:fixed; top:0; left:0; right:0; display:flex; justify-content:center; gap:1.2vw; padding:0 2vw; pointer-events:none; }
+  .flag { width:min(20vw,36vh,calc((96vw - (var(--n) - 1) * 1.2vw) / var(--n))); border-radius:0 0 3vh 3vh; padding:1.2vh .6vw 1.4vh; background:linear-gradient(#1a0a4acc,#12053ad9); border-top:1.2vh solid var(--c); box-shadow:0 1vh 3vh #0009; display:flex; flex-direction:column; align-items:center; gap:.3vh; position:relative; }
+  #flags.many .avatar { display:none; } #flags.many .nm { max-width:9vw; font-size:min(1.3vw,2.2vh); } #flags.many .sc { font-size:min(1.9vw,3.2vh); } #flags.many .stars { font-size:min(1.3vw,2.2vh); letter-spacing:0; }
+  #flags.many .judge { font-size:min(1.7vw,2.8vh); white-space:nowrap; }
+  #podium.many { flex-wrap:wrap; max-width:96vw; gap:1.2vw; } #podium.many .pod { width:min(14vw,24vh); padding:1.2vh .4vw; } #podium.many .pod .pt { font-size:min(2.2vw,3.6vh); } #podium.many .pod .avatar { width:min(3vw,5vh); font-size:min(1.6vw,2.6vh); } #podium.many .pod.first { transform:none; }
+  .flag.gone { opacity:.35; filter:grayscale(1); }
   .flag .row { display:flex; align-items:center; gap:.8vw; width:100%; justify-content:center; }
   .avatar { width:min(4.4vw,7.4vh); aspect-ratio:1; border-radius:50%; background:var(--c); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:min(2.2vw,3.8vh); text-shadow:0 .3vh 0 #0006; box-shadow:0 .4vh 0 #0006, inset 0 -.6vh 0 #0003; flex:none; }
   .flag .nm { font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(1.6vw,2.6vh); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:11vw; }
@@ -104,16 +108,30 @@
     let list = []; try { list = JSON.parse(sessionStorage.getItem('mb_players') || '[]'); } catch (e) {}
     const kb = !list.length;
     if (kb) list = [{ id: 'kb1', name: 'Tastiera', color: '#ff4fa3', lat: 0 }];
-    players = list.slice(0, 4).map(mkPlayer);
+    players = list.slice(0, 8).map(mkPlayer);
     for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 150, onPeak: (t, v) => onHit(p, t, v) }); }
-    $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-4 = colpo' : '';
+    $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-8 = colpo' : '';
     let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
-    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: () => {}, onSamples: (pid, b) => { const p = players.find((x) => x.id === pid); if (!p) return; const now = performance.now(); for (const s of b.s) p.tr.feed(now - (b.e - s[0]), s[1], s[2], s[3]); } }); } catch (e) { $('keys').textContent = e.message; } }
+    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: onRoomPlayers, onSamples: (pid, b) => { const p = players.find((x) => x.id === pid); if (!p || p.gone) return; const now = performance.now(); for (const s of b.s) p.tr.feed(now - (b.e - s[0]), s[1], s[2], s[3]); } }); } catch (e) { $('keys').textContent = e.message; } }
     renderFlags(); renderMeter();
   }
+  // chi si scollega esce dallo schermo ma resta in classifica; chi entra dopo parte da 0 punti e gioca
+  function onRoomPlayers(list) {
+    if (state === 'loading' || state === 'end') return;
+    const ids = new Set(list.map((x) => x.id)); let changed = false;
+    for (const p of players) { const gone = !ids.has(p.id); if (gone !== !!p.gone) { p.gone = gone; changed = true; } }
+    for (const x of list) {
+      if (players.filter((q) => !q.gone).length >= 8 || players.some((p) => p.id === x.id)) continue;
+      const known = players.filter((p) => p.lat).map((p) => p.lat), lat = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : 0;
+      const p = mkPlayer({ id: x.id, name: x.name, color: x.color, lat });
+      p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 150, onPeak: (t, v) => onHit(p, t, v) });
+      players.push(p); changed = true;
+    }
+    if (changed) { renderFlags(); renderMeter(); }
+  }
   function renderFlags() {
-    const root = $('flags'); root.innerHTML = '';
-    for (const p of players) {
+    const root = $('flags'); root.innerHTML = ''; const vis = players.filter((q) => !q.gone); root.style.setProperty('--n', Math.max(1, vis.length)); root.classList.toggle('many', vis.length > 4);
+    for (const p of vis) {
       const d = document.createElement('div'); d.className = 'flag'; d.style.setProperty('--c', p.color);
       d.innerHTML = '<div class="row"><div class="avatar">' + esc((p.name[0] || '?').toUpperCase()) + '</div><div><div class="nm">' + esc(p.name) + '</div><div class="sc">0</div></div></div><div class="stars"></div><div class="judge"></div>';
       p.el = d; root.appendChild(d); starsInto(d.querySelector('.stars'), 0, 'none');
@@ -124,7 +142,7 @@
   // ---------- colpi e giudizi ----------
   function videoTimeAt(perfT) { return sync.vt - (sync.perf - perfT) / 1000 * (vid.playbackRate || 1); }
   function onHit(p, perfT, strength) {
-    if (state !== 'play') return;
+    if (state !== 'play' || p.gone) return;
     const tp = videoTimeAt(perfT - p.lat);
     let best = null, bd = 9;
     for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
@@ -150,7 +168,7 @@
   }
   function gold() { const e = $('goldflash'); e.style.opacity = 1; setTimeout(() => (e.style.opacity = 0), 350); }
   function closeWindows(vt) {
-    for (const m of moves) { if (m.done || vt < m.t + WIN + 0.02) continue; m.done = true; for (const p of players) finalize(p, m); }
+    for (const m of moves) { if (m.done || vt < m.t + WIN + 0.02) continue; m.done = true; for (const p of players) if (!p.gone) finalize(p, m); }
   }
 
   // ---------- pittogrammi (figurine dalle pose salvate) ----------
@@ -245,8 +263,9 @@
       if (!B[id] || top.run.score > B[id].score) { B[id] = { score: top.run.score, name: top.name, t: Date.now() }; localStorage.setItem('mb_best', JSON.stringify(B)); record = 'Nuovo record!'; }
     } catch (e) {}
     $('record').textContent = record;
+    $('podium').classList.toggle('many', rank.length > 4);
     $('podium').innerHTML = rank.map((p, i) => { const st = p.run.stars(); const sh = (() => { let h = ''; for (let k = 0; k < 5; k++) h += '<span class="' + (k < st.stars ? 'on' : 'off') + '">&#9733;</span>'; return h; })();
-      return '<div class="pod' + (i === 0 ? ' first' : '') + '" style="--c:' + esc(p.color) + ';animation-delay:' + (i * 0.15) + 's"><div class="rk">' + (i + 1) + '&deg;</div><div class="avatar" style="--c:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><b>' + esc(p.name) + '</b><div class="pt">' + p.run.score.toLocaleString('it-IT') + '</div><div class="stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : '') + '">' + sh + '</div><div class="lv">' + esc(st.label) + '</div></div>'; }).join('');
+      return '<div class="pod' + (i === 0 ? ' first' : '') + '" style="--c:' + esc(p.color) + ';animation-delay:' + (i * 0.15) + 's"><div class="rk">' + (i + 1) + '&deg;</div><div class="avatar" style="--c:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><b>' + esc(p.name) + '</b>' + (p.gone ? '<div class="lv">scollegato</div>' : '') + '<div class="pt">' + p.run.score.toLocaleString('it-IT') + '</div><div class="stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : '') + '">' + sh + '</div><div class="lv">' + esc(st.label) + '</div></div>'; }).join('');
     $('ovEnd').classList.add('on');
   }
   function pause(on) { if (on && state === 'play') { vid.pause(); state = 'pause'; $('ovPause').classList.add('on'); } else if (!on && state === 'pause') { vid.play(); state = 'play'; $('ovPause').classList.remove('on'); } }
@@ -255,7 +274,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { if (state === 'ready') begin(); }
     else if (e.key === 'Escape') { if (state === 'play') pause(true); else if (state === 'pause') pause(false); }
-    else if (state === 'play' && (e.key === ' ' || /^[1-4]$/.test(e.key))) { e.preventDefault(); const p = players[e.key === ' ' ? 0 : +e.key - 1]; if (p) onHit(p, performance.now(), 9); }
+    else if (state === 'play' && (e.key === ' ' || /^[1-8]$/.test(e.key))) { e.preventDefault(); const p = players[e.key === ' ' ? 0 : +e.key - 1]; if (p) onHit(p, performance.now(), 9); }
   });
 
   (async function () {

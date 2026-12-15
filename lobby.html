@@ -120,7 +120,7 @@
     const root = $('flags'); const arr = [...players.values()];
     if (rebuild) {
       root.innerHTML = '';
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 8; i++) {
         const p = arr[i], d = document.createElement('div'); d.className = 'flag ' + (p ? 'on' : 'empty');
         d.innerHTML = p ? '<div class="avatar" style="background:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><div class="nm">' + esc(p.name) + '</div><div class="rank"></div><div class="st"></div><div class="pop" style="color:' + esc(p.color) + '">&#9835;</div>'
           : '<div class="avatar" style="background:#ffffff1c;box-shadow:none">+</div><div class="nm" style="opacity:.6">Libero</div><div class="rank"></div><div class="st"></div>';

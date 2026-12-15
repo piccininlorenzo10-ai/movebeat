@@ -6,8 +6,8 @@
 (function (global) {
   'use strict';
 
-  const COLORS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a']; // rosa, azzurro, giallo, verde lime
-  const MAX_PLAYERS = 4;
+  const COLORS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a', '#ff8a3d', '#b06bff', '#2de3c0', '#ff5a5a']; // rosa, azzurro, giallo, lime, arancio, viola, turchese, rosso
+  const MAX_PLAYERS = 8;
   let _db = null;
 
   function db() {
@@ -100,7 +100,7 @@
     const cur = ps.val() || {};
     const ids = Object.keys(cur);
     if (ids.length >= MAX_PLAYERS) {
-      throw Object.assign(new Error('La partita e\' piena (massimo 4 giocatori).'), { code: 'full' });
+      throw Object.assign(new Error('La partita e\' piena (massimo 8 giocatori).'), { code: 'full' });
     }
     const used = new Set(ids.map((i) => cur[i].color));
     const color = COLORS.find((c) => !used.has(c)) || COLORS[0];
