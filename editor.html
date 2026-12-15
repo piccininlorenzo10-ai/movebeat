@@ -152,12 +152,13 @@
   <aside class="panel">
     <h3>Le tue coreografie</h3>
     <ul class="list" id="list"><li class="s">Nessuna coreografia salvata.</li></ul>
-    <label>Importa da file<input type="file" id="import" accept="application/json,.json"></label>
-    <div class="hint">Le coreografie sono salvate su questo computer (in questo browser). Per fare una copia di sicurezza usa "Esporta": salva solo le mosse, non il video.</div>
+    <label>Importa un backup (.movebeat) o un file di mosse<input type="file" id="import" accept=".movebeat,application/json,.json"></label>
+    <div class="hint">Le coreografie sono salvate su questo computer (in questo browser). Per una copia di sicurezza completa (video, mosse, pose) usa "Backup completo": ottieni un solo file .movebeat da copiare su chiavetta e importare su un altro computer. "Solo mosse" non include il video.</div>
   </aside>
 </div>
 
 <script src="store.js"></script>
+<script src="backup.js"></script>
 <script src="beats.js"></script>
 <script src="pose-moves.js"></script>
 <script src="effects.js"></script>
@@ -584,7 +585,8 @@
       const b = document.createElement('div'); b.className = 'b';
       const mk = (label, fn, cls) => { const x = document.createElement('button'); x.textContent = label; if (cls) x.className = cls; x.addEventListener('click', fn); b.appendChild(x); };
       mk('Apri', () => openChoreo(c.id));
-      mk('Esporta', () => download(safeName(c.title) + '.json', JSON.stringify(c, null, 1)));
+      mk('Backup completo', async () => { try { const bl = await MoveBackup.pack(c.id); const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = safeName(c.title) + '.movebeat'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Backup salvato: copia il file .movebeat sulla chiavetta.', 'ok'); } catch (err) { say(err.message, 'err'); } });
+      mk('Solo mosse', () => download(safeName(c.title) + '.json', JSON.stringify(c, null, 1)));
       mk('Elimina', async () => { if (confirm('Eliminare "' + c.title + '"?')) { await MoveStore.remove(c.id); if (S.id === c.id) S.id = null; refreshList(); } }, 'danger');
       li.appendChild(t); li.appendChild(s); li.appendChild(b); ul.appendChild(li);
     }
@@ -593,6 +595,7 @@
   $('import').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
+      if (/\.movebeat$/i.test(f.name)) { const c0 = await MoveBackup.unpack(f); await refreshList(); say('Backup importato: "' + (c0.title || 'senza titolo') + '" con video e pose.', 'ok'); e.target.value = ''; return; }
       const c = JSON.parse(await f.text());
       if (!c || !Array.isArray(c.moves)) throw new Error('File non valido');
       c.id = MoveStore.newId(); c.hasAudio = false; c.createdAt = Date.now();
