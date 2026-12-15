@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoveBeat - Si balla</title>
+<style>
+  :root { --pink:#ff4fa3; --cyan:#3df2ff; --gold:#ffd21f; --muted:#c9bcff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#07021a; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; user-select:none; }
+  #stage { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; background:#07021a; }
+  #vid { position:fixed; left:-9999px; width:2px; height:2px; }
+  #vig { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%, #0000 55%, #0009 100%); }
+  #goldflash { position:fixed; inset:0; pointer-events:none; opacity:0; box-shadow:inset 0 0 12vh 2vh #ffd21f; transition:opacity .5s; }
+  /* bandierine */
+  #flags { position:fixed; top:0; left:0; right:0; display:flex; justify-content:center; gap:1.6vw; padding:0 2vw; pointer-events:none; }
+  .flag { width:min(20vw,36vh); border-radius:0 0 3vh 3vh; padding:1.2vh .6vw 1.4vh; background:linear-gradient(#1a0a4acc,#12053ad9); border-top:1.2vh solid var(--c); box-shadow:0 1vh 3vh #0009; display:flex; flex-direction:column; align-items:center; gap:.3vh; position:relative; }
+  .flag .row { display:flex; align-items:center; gap:.8vw; width:100%; justify-content:center; }
+  .avatar { width:min(4.4vw,7.4vh); aspect-ratio:1; border-radius:50%; background:var(--c); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:min(2.2vw,3.8vh); text-shadow:0 .3vh 0 #0006; box-shadow:0 .4vh 0 #0006, inset 0 -.6vh 0 #0003; flex:none; }
+  .flag .nm { font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(1.6vw,2.6vh); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:11vw; }
+  .flag .sc { font-weight:900; font-size:min(2.2vw,3.6vh); font-variant-numeric:tabular-nums; text-shadow:0 .3vh 0 #000a; }
+  .stars { font-size:min(1.7vw,2.8vh); letter-spacing:2px; line-height:1; } .stars .on { color:var(--gold); text-shadow:0 0 8px #ffb400; } .stars .off { color:#ffffff30; }
+  .stars.super .on { color:#46e6ff; text-shadow:0 0 10px #00c8ff; } .stars.mega .on { color:#e060ff; text-shadow:0 0 12px #ff4fd8; }
+  .judge { position:absolute; left:0; right:0; top:100%; margin-top:1vh; text-align:center; font-weight:900; font-style:italic; font-size:min(3.4vw,5.6vh); text-shadow:0 .5vh 0 #000a, 0 0 2vh currentColor; opacity:0; pointer-events:none; }
+  .judge.go { animation:j .9s ease-out; } @keyframes j { 0% { opacity:0; transform:scale(.4); } 15% { opacity:1; transform:scale(1.25); } 30% { transform:scale(1); } 80% { opacity:1; } 100% { opacity:0; transform:translateY(2vh); } }
+  .j-X { color:#ff5a5a; } .j-OK { color:#46c8ff; } .j-BENE { color:#7dff7a; } .j-SUPER { color:#ff4fd8; } .j-PERFETTO { color:var(--gold); } .j-ORO { color:var(--gold); } .j-XORO { color:#c9a227; }
+  /* barra stelle a sinistra */
+  #meter { position:fixed; left:2vw; top:22vh; bottom:18vh; width:min(4vw,6vh); display:flex; flex-direction:column; align-items:center; pointer-events:none; }
+  #mbar { position:relative; flex:1; width:1.1vh; background:#ffffff26; border-radius:1vh; box-shadow:0 0 2vh #000a; }
+  #mfill { position:absolute; left:0; right:0; bottom:0; border-radius:1vh; background:linear-gradient(#ffd21f,#ff4fa3); height:0; transition:height .25s; }
+  .mstar { position:absolute; left:50%; transform:translate(-50%,50%); font-size:min(2.6vw,4.2vh); color:#ffffff40; text-shadow:0 .3vh 0 #0009; transition:color .3s, transform .3s; }
+  .mstar.on { color:var(--gold); text-shadow:0 0 1.6vh #ffb400; transform:translate(-50%,50%) scale(1.25); }
+  .mstar.sup.on { color:#46e6ff; text-shadow:0 0 1.6vh #00c8ff; } .mstar.meg.on { color:#e060ff; text-shadow:0 0 1.6vh #ff4fd8; }
+  #mname { margin-top:1.2vh; font-size:min(1.3vw,2vh); font-weight:800; color:var(--muted); text-align:center; text-transform:uppercase; max-width:9vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* pittogrammi */
+  #rail { position:fixed; right:2vw; bottom:5vh; width:min(48vw,86vh); height:min(14vw,25vh); pointer-events:none; }
+  #prog { position:fixed; left:0; right:0; bottom:0; height:.8vh; background:#ffffff1a; } #progf { height:100%; width:0; background:linear-gradient(90deg,var(--pink),var(--gold)); }
+  #title { position:fixed; left:2vw; bottom:3vh; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(1.9vw,3vh); text-shadow:0 .4vh 0 #000a; } #title small { display:block; font-size:.62em; font-weight:600; color:var(--muted); font-style:normal; }
+  /* schermate sopra */
+  .ov { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:2.4vh; text-align:center; background:#0a0226d9; backdrop-filter:blur(8px); z-index:5; padding:3vh 4vw; }
+  .ov.on { display:flex; animation:in .3s ease-out; } @keyframes in { from { opacity:0; transform:scale(1.04); } to { opacity:1; transform:none; } }
+  .wordmark { font-weight:900; font-style:italic; font-size:min(11vw,16vh); letter-spacing:-1px; line-height:.9; transform:skewX(-8deg); text-shadow:0 .06em 0 #0008, 0 0 .5em #ff4fa388; } .wordmark b { color:var(--pink); }
+  .ov h2 { margin:0; font-size:min(4vw,6vh); font-style:italic; text-transform:uppercase; } .ov p { margin:0; color:var(--muted); font-size:min(2vw,3vh); }
+  .btn { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(2.6vw,3.8vh); color:#fff; padding:1.4vh 3vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; }
+  .btn.alt { background:#ffffff26; box-shadow:0 .7vh 0 #0006; } .btn:active { transform:translateY(.4vh); }
+  #count { position:fixed; inset:0; display:none; align-items:center; justify-content:center; font-weight:900; font-style:italic; font-size:min(30vw,48vh); text-shadow:0 1vh 0 #000a, 0 0 8vh #ff4fa3; z-index:4; pointer-events:none; } #count.on { display:flex; } #count span { animation:c 1s ease-out; } @keyframes c { 0% { transform:scale(2); opacity:0; } 25% { transform:scale(1); opacity:1; } 100% { transform:scale(.8); opacity:.2; } }
+  #podium { display:flex; gap:2vw; align-items:flex-end; justify-content:center; }
+  .pod { width:min(20vw,34vh); border-radius:2.4vh; padding:2vh 1vw; background:linear-gradient(#ffffff26,#ffffff10); border-top:1.2vh solid var(--c); display:flex; flex-direction:column; align-items:center; gap:.8vh; animation:rise .7s cubic-bezier(.2,1.3,.4,1) both; }
+  .pod.first { transform:scale(1.12); box-shadow:0 0 6vh #ffd21f66; } @keyframes rise { from { transform:translateY(8vh); opacity:0; } to { opacity:1; } }
+  .pod .rk { font-size:min(3vw,5vh); font-weight:900; font-style:italic; color:var(--gold); } .pod .pt { font-size:min(3.4vw,5.4vh); font-weight:900; font-style:italic; } .pod .lv { font-weight:800; text-transform:uppercase; color:var(--muted); font-size:min(1.5vw,2.4vh); }
+  #record { color:var(--gold); font-weight:900; font-style:italic; font-size:min(2.4vw,3.8vh); text-shadow:0 0 2vh #ffb400; min-height:1.2em; }
+  #keys { position:fixed; right:1vw; top:.6vh; font-size:max(10px,1.4vh); color:#fff6; z-index:3; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="768" height="432"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div>
+<div id="flags"></div>
+<div id="meter"><div id="mbar"><div id="mfill"></div></div><div id="mname"></div></div>
+<canvas id="rail" width="900" height="260"></canvas>
+<div id="title"></div><div id="prog"><div id="progf"></div></div>
+<div id="count"><span id="countN">3</span></div>
+<div id="keys"></div>
+
+<div class="ov on" id="ovStart"><div class="wordmark">Move<b>Beat</b></div><h2 id="sTitle">Caricamento...</h2><p id="sInfo"></p><button class="btn" id="goBtn" disabled>Comincia</button><p>oppure premi <b>Invio</b></p></div>
+<div class="ov" id="ovPause"><h2>Pausa</h2><button class="btn" id="resBtn">Continua</button><button class="btn alt" id="quitBtn">Esci</button></div>
+<div class="ov" id="ovEnd"><h2>Fine della canzone</h2><div id="record"></div><div id="podium"></div><div style="display:flex;gap:2vw"><button class="btn" id="againBtn">Rigioca</button><button class="btn alt" id="homeBtn">Altre canzoni</button></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="relay.js"></script>
+<script src="store.js"></script>
+<script src="effects.js"></script>
+<script src="motion.js"></script>
+<script src="score.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const params = new URLSearchParams(location.search);
+  const vid = $('vid'), stage = $('stage'), sg = stage.getContext('2d');
+  let choreo = null, mask = null, poses = null, fxr = null, moves = [], players = [], room = null, state = 'loading', playT0 = 0, bestSong = null;
+  const sync = { perf: 0, vt: 0 }; // legame tra orologio del computer e tempo del video
+  const SENS = 3, WIN = 0.3; // soglia colpo e finestra (secondi) intorno a ogni mossa
+
+  // ---------- caricamento ----------
+  async function load() {
+    let id = params.get('song'); try { id = id || sessionStorage.getItem('mb_song'); } catch (e) {}
+    if (!id) throw new Error('Nessuna canzone scelta.');
+    choreo = await MoveStore.get(id); if (!choreo) throw new Error('Non trovo questa coreografia.');
+    const blob = await MoveStore.getAudio(id); if (!blob) throw new Error('Per questa coreografia manca il video: riaprila nell\'editor e salvala di nuovo con il video.');
+    try { poses = await MoveStore.getPose(id); mask = await MoveStore.getMask(id); } catch (e) {}
+    vid.src = URL.createObjectURL(blob); vid.load();
+    await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error('Non riesco a leggere il video.')); });
+    moves = choreo.moves.slice().sort((a, b) => a.t - b.t).map((m, i) => ({ i, t: m.t, g: m.g ? 1 : 0, done: false, best: -1, bestPk: 0 }));
+    $('title').innerHTML = esc(choreo.title) + '<small>' + esc(choreo.artist || '') + '</small>';
+    try { bestSong = (JSON.parse(localStorage.getItem('mb_best') || '{}')[id]) || null; } catch (e) {}
+    makePictos();
+  }
+
+  // ---------- giocatori ----------
+  function mkPlayer(p) { return { id: p.id, name: p.name || 'Giocatore', color: p.color || '#ff4fa3', lat: p.lat || 0, run: null, shown: 0, tr: null, el: null }; }
+  function setupPlayers() {
+    let list = []; try { list = JSON.parse(sessionStorage.getItem('mb_players') || '[]'); } catch (e) {}
+    const kb = !list.length;
+    if (kb) list = [{ id: 'kb1', name: 'Tastiera', color: '#ff4fa3', lat: 0 }];
+    players = list.slice(0, 4).map(mkPlayer);
+    for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 190, onPeak: (t, v) => onHit(p, t, v) }); }
+    $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-4 = colpo' : '';
+    let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
+    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: () => {}, onSamples: (pid, b) => { const p = players.find((x) => x.id === pid); if (!p) return; const now = performance.now(); for (const s of b.s) p.tr.feed(now - (b.e - s[0]), s[1], s[2], s[3]); } }); } catch (e) { $('keys').textContent = e.message; } }
+    renderFlags(); renderMeter();
+  }
+  function renderFlags() {
+    const root = $('flags'); root.innerHTML = '';
+    for (const p of players) {
+      const d = document.createElement('div'); d.className = 'flag'; d.style.setProperty('--c', p.color);
+      d.innerHTML = '<div class="row"><div class="avatar">' + esc((p.name[0] || '?').toUpperCase()) + '</div><div><div class="nm">' + esc(p.name) + '</div><div class="sc">0</div></div></div><div class="stars"></div><div class="judge"></div>';
+      p.el = d; root.appendChild(d); starsInto(d.querySelector('.stars'), 0, 'none');
+    }
+  }
+  function starsInto(el, n, tier) { let h = ''; for (let i = 0; i < 5; i++) h += '<span class="' + (i < n ? 'on' : 'off') + '">&#9733;</span>'; el.innerHTML = h; el.className = 'stars ' + (tier === 'super' ? 'super' : tier === 'mega' ? 'mega' : ''); }
+
+  // ---------- colpi e giudizi ----------
+  function videoTimeAt(perfT) { return sync.vt - (sync.perf - perfT) / 1000 * (vid.playbackRate || 1); }
+  function onHit(p, perfT, strength) {
+    if (state !== 'play') return;
+    const tp = videoTimeAt(perfT - p.lat);
+    let best = null, bd = 9;
+    for (const m of moves) { if (m.done) continue; const d = Math.abs(m.t - tp); if (d < bd && d <= WIN) { bd = d; best = m; } }
+    if (!best) return;
+    const ts = Math.max(0, Math.min(100, 100 - (bd * 1000 - 40) / 260 * 100)), k = Math.max(0, Math.min(1, strength / (SENS * 3)));
+    let acc = ts * (0.7 + 0.3 * k); if (best.g && k < 0.5) acc *= 0.7;
+    const slot = best.slots || (best.slots = {}); if (!(p.id in slot) || acc > slot[p.id].acc) slot[p.id] = { acc };
+    if (acc >= 85) finalize(p, best);
+  }
+  function finalize(p, m) {
+    m.fin = m.fin || {}; if (m.fin[p.id]) return; m.fin[p.id] = 1;
+    const acc = (m.slots && m.slots[p.id]) ? m.slots[p.id].acc : 0, r = p.run.add(m.i, acc);
+    showJudge(p, r); p.target = p.run.score;
+    if (m.g && !r.miss) gold();
+  }
+  function showJudge(p, r) {
+    const el = p.el.querySelector('.judge'); let key = r.key, txt = r.key;
+    if (r.gold) { key = r.miss ? 'XORO' : 'ORO'; txt = r.miss ? 'X' : 'YEAH!'; }
+    el.className = 'judge j-' + key; el.textContent = txt; void el.offsetWidth; el.classList.add('go');
+  }
+  function gold() { const e = $('goldflash'); e.style.opacity = 1; setTimeout(() => (e.style.opacity = 0), 350); }
+  function closeWindows(vt) {
+    for (const m of moves) { if (m.done || vt < m.t + WIN + 0.02) continue; m.done = true; for (const p of players) finalize(p, m); }
+  }
+
+  // ---------- pittogrammi (figurine dalle pose salvate) ----------
+  const PIC = [];
+  function poseAt(t) {
+    if (!poses) return null; const FR = poses.frames, x = Math.max(0, Math.min(FR.length - 1, t / poses.step)), i0 = Math.floor(x), i1 = Math.min(FR.length - 1, i0 + 1), u = x - i0, A = FR[i0], B = FR[i1];
+    if (!A || !A.p) return null; return B && B.p ? A.p.map((a, k) => [a[0] + (B.p[k][0] - a[0]) * u, a[1] + (B.p[k][1] - a[1]) * u, Math.min(a[2], B.p[k][2])]) : A.p;
+  }
+  const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+  function makePictos() {
+    for (const m of moves) {
+      const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'), P = poseAt(m.t), gold = !!m.g;
+      g.fillStyle = gold ? '#3a2a00' : '#2a0d55'; g.strokeStyle = gold ? '#ffd21f' : '#ff4fa3'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 188, 188, 30); g.fill(); g.stroke();
+      if (P) {
+        const sx = (P[11][0] + P[12][0]) / 2, sy = (P[11][1] + P[12][1]) / 2, hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, L = Math.max(0.05, Math.hypot(sx - hx, sy - hy)), k = 52 / L, cx = 100, cy = 98;
+        // il video del gioco e' specchiato: la figurina e' specchiata come lo schermo
+        const X = (q) => cx - (q[0] - hx) * k * (poses.w / poses.h), Y = (q) => cy + (q[1] - hy) * k;
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        const col = gold ? '#ffe680' : '#ffffff';
+        for (const [a, b] of BONES) { const A = P[a], B = P[b]; if (A[2] < 0.25 || B[2] < 0.25) continue; const hand = (a === 12 && b === 14) || (a === 14 && b === 16); g.strokeStyle = hand ? '#3df2ff' : col; g.lineWidth = hand ? 17 : 13; g.beginPath(); g.moveTo(X(A), Y(A)); g.lineTo(X(B), Y(B)); g.stroke(); }
+        const H = P[0]; g.fillStyle = col; g.beginPath(); g.arc(X(H), Y(H) - 2, 17, 0, 7); g.fill();
+        const W = P[16]; if (W[2] > 0.25) { g.fillStyle = '#3df2ff'; g.beginPath(); g.arc(X(W), Y(W), 12, 0, 7); g.fill(); }
+      }
+      PIC.push(c);
+    }
+  }
+  const rail = $('rail'), rg = rail.getContext('2d');
+  function drawRail(vt) {
+    const w = rail.width, h = rail.height, S = 140, tgt = 100; rg.clearRect(0, 0, w, h);
+    rg.fillStyle = '#0a02268c'; rg.beginPath(); rg.roundRect(0, 30, w, h - 60, 30); rg.fill();
+    const speed = 460; // pixel al secondo
+    for (const m of moves) {
+      const dt = m.t - vt; if (dt < -0.35 || dt > (w - tgt) / speed) continue; const x = tgt + dt * speed;
+      rg.save(); rg.globalAlpha = dt < 0 ? Math.max(0, 1 + dt / 0.35) : 1; const sc = m.g ? 1.08 : 1; rg.translate(x, h / 2); rg.scale(sc, sc);
+      if (m.g) { rg.shadowColor = '#ffd21f'; rg.shadowBlur = 28; } rg.drawImage(PIC[m.i], -S / 2, -S / 2, S, S); rg.restore();
+    }
+    // bersaglio
+    const near = moves.find((m) => !m.done && m.t >= vt - 0.1), pulse = near ? Math.max(0, 1 - Math.abs(near.t - vt) * 3) : 0;
+    rg.lineWidth = 8; rg.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * pulse) + ')'; rg.shadowColor = '#ff4fa3'; rg.shadowBlur = 14 + 20 * pulse; rg.beginPath(); rg.roundRect(tgt - S / 2 - 8, h / 2 - S / 2 - 8, S + 16, S + 16, 34); rg.stroke(); rg.shadowBlur = 0;
+  }
+
+  // ---------- barra delle stelle ----------
+  function renderMeter() {
+    const bar = $('mbar'); bar.querySelectorAll('.mstar').forEach((e) => e.remove());
+    const marks = [[2000, ''], [4000, ''], [6000, ''], [8000, ''], [10000, ''], [11000, 'sup'], [12000, 'meg']];
+    marks.forEach((m, i) => { const s = document.createElement('div'); s.className = 'mstar ' + m[1]; s.dataset.p = m[0]; s.style.bottom = (m[0] / MoveScore.MAX * 100) + '%'; s.innerHTML = '&#9733;'; bar.appendChild(s); });
+  }
+  function updateMeter() {
+    const lead = players.slice().sort((a, b) => b.run.score - a.run.score)[0]; if (!lead) return; const sc = lead.run.score;
+    $('mfill').style.height = (sc / MoveScore.MAX * 100) + '%'; $('mname').textContent = players.length > 1 ? lead.name : '';
+    document.querySelectorAll('.mstar').forEach((e) => e.classList.toggle('on', sc >= +e.dataset.p));
+  }
+
+  // ---------- disegno ----------
+  function drawStage() {
+    const opts = (choreo.fx && typeof choreo.fx === 'object') ? choreo.fx : { scene: '0:0', mirror: true, glow: true };
+    if (mask) {
+      if (!fxr) fxr = MoveFx.create(stage);
+      fxr.draw({ video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: true }) });
+    } else {
+      const W = stage.width, H = stage.height; sg.save(); sg.translate(W, 0); sg.scale(-1, 1); sg.drawImage(vid, 0, 0, W, H); sg.restore();
+    }
+  }
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!choreo) return;
+    const now = performance.now(); sync.perf = now; sync.vt = vid.currentTime;
+    drawStage();
+    if (state === 'play' || state === 'pause') {
+      const vt = vid.currentTime; drawRail(vt); closeWindows(vt);
+      $('progf').style.width = (100 * vt / Math.max(1, vid.duration || choreo.duration)) + '%';
+      for (const p of players) { p.shown += (p.run.score - p.shown) * 0.2; if (Math.abs(p.run.score - p.shown) < 1) p.shown = p.run.score; if (p.el) { p.el.querySelector('.sc').textContent = Math.round(p.shown).toLocaleString('it-IT'); const st = p.run.stars(); if (st.n !== p.lastN) { p.lastN = st.n; starsInto(p.el.querySelector('.stars'), st.stars, st.tier); } } }
+      updateMeter();
+    } else if (state === 'ready' || state === 'count') drawRail(0);
+  }
+
+  // ---------- flusso ----------
+  async function begin() {
+    if (state !== 'ready') return; state = 'count'; $('ovStart').classList.remove('on');
+    const el = $('count'), n = $('countN'); el.classList.add('on');
+    for (const k of ['3', '2', '1']) { n.textContent = k; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; await new Promise((r) => setTimeout(r, 900)); }
+    n.textContent = 'Via!'; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+    vid.currentTime = 0; vid.muted = false; try { await vid.play(); } catch (e) { vid.muted = true; await vid.play(); }
+    state = 'play'; playT0 = performance.now(); setTimeout(() => el.classList.remove('on'), 700);
+  }
+  vid.addEventListener('ended', () => { if (state === 'play') finish(); });
+  function finish() {
+    state = 'end'; closeWindows(1e9);
+    const rank = players.slice().sort((a, b) => b.run.score - a.run.score), top = rank[0]; let record = '';
+    try {
+      const B = JSON.parse(localStorage.getItem('mb_best') || '{}'), id = choreo.id;
+      if (!B[id] || top.run.score > B[id].score) { B[id] = { score: top.run.score, name: top.name, t: Date.now() }; localStorage.setItem('mb_best', JSON.stringify(B)); record = 'Nuovo record!'; }
+    } catch (e) {}
+    $('record').textContent = record;
+    $('podium').innerHTML = rank.map((p, i) => { const st = p.run.stars(); const sh = (() => { let h = ''; for (let k = 0; k < 5; k++) h += '<span class="' + (k < st.stars ? 'on' : 'off') + '">&#9733;</span>'; return h; })();
+      return '<div class="pod' + (i === 0 ? ' first' : '') + '" style="--c:' + esc(p.color) + ';animation-delay:' + (i * 0.15) + 's"><div class="rk">' + (i + 1) + '&deg;</div><div class="avatar" style="--c:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><b>' + esc(p.name) + '</b><div class="pt">' + p.run.score.toLocaleString('it-IT') + '</div><div class="stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : '') + '">' + sh + '</div><div class="lv">' + esc(st.label) + '</div></div>'; }).join('');
+    $('ovEnd').classList.add('on');
+  }
+  function pause(on) { if (on && state === 'play') { vid.pause(); state = 'pause'; $('ovPause').classList.add('on'); } else if (!on && state === 'pause') { vid.play(); state = 'play'; $('ovPause').classList.remove('on'); } }
+  $('goBtn').addEventListener('click', begin); $('resBtn').addEventListener('click', () => pause(false)); $('quitBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
+  $('againBtn').addEventListener('click', () => location.reload()); $('homeBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { if (state === 'ready') begin(); }
+    else if (e.key === 'Escape') { if (state === 'play') pause(true); else if (state === 'pause') pause(false); }
+    else if (state === 'play' && (e.key === ' ' || /^[1-4]$/.test(e.key))) { e.preventDefault(); const p = players[e.key === ' ' ? 0 : +e.key - 1]; if (p) onHit(p, performance.now(), 9); }
+  });
+
+  (async function () {
+    try {
+      await load(); setupPlayers(); requestAnimationFrame(frame);
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '');
+      state = 'ready'; $('goBtn').disabled = false;
+    } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
+  })();
+  window.__mbGame = { state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
+})();
+</script>
+</body>
+</html>

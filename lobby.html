@@ -175,7 +175,7 @@
   function go() {
     const pl = [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, lat: p.lat }));
     try { sessionStorage.setItem('mb_players', JSON.stringify(pl)); } catch (e) {}
-    setMsg('La schermata di gioco e\' il prossimo passo da costruire.', 'Ho salvato giocatori e ritardi per usarli li\''); actBtn.hidden = true; phase = 'done'; setTimeout(() => { phase = 'ready'; actBtn.hidden = false; }, 4000);
+    let id = params.get('song'); try { id = id || sessionStorage.getItem('mb_song'); } catch (e) {} location.href = 'game.html?song=' + encodeURIComponent(id || '');
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html'; });
 

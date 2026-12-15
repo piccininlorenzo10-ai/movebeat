@@ -15,31 +15,19 @@
     ['Cielo', '#1a3a7a', '#4fa8ff', '#ffffff', '#fff2b3'], ['Notte viola', '#07031a', '#6a1b9a', '#e040fb', '#ffe6ff'],
   ];
   const SCENE_FAMS = ['Griglia', 'Sole', 'Discoteca', 'Onde', 'Raggi', 'Stelle', 'Citta', 'Bolle', 'Strisce', 'Rombi', 'Equalizer', 'Sipario', 'Montagne', 'Tunnel', 'Coriandoli'];
-  const OUTFIT_FAMS = ['Tinta unita', 'Maglia e pantaloni', 'Sfumato', 'Righe', 'Righe oblique', 'Pois', 'Scacchi', 'Mimetico', 'Metallo', 'Glitter', 'Galassia', 'Ologramma'];
   function hex(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   const PC = PALS.map((p) => p.slice(1).map(hex));
-  const scenePal = (f, k) => (f * 5 + k * 2) % 16, outfitPal = (f, k) => (f * 5 + k * 3) % 16;
-  const SCENES = [], OUTFITS = [];
+  const scenePal = (f, k) => (f * 5 + k * 2) % 16;
+  const SCENES = [];
   SCENE_FAMS.forEach((fam, f) => { for (let k = 0; k < 8; k++) SCENES.push({ id: f + ':' + k, fam, f, k, pal: scenePal(f, k), name: fam + ' - ' + PALS[scenePal(f, k)][0] }); });
-  const HAIRS = ['#1b1b1b', '#6b3a1f', '#f2d16b', '#ff4fa3', '#35c4ff', '#e53935', '#f5f5f5', '#7e57c2'].map(hex);
-  const SKINS = ['#f6d3b3', '#e8b48a', '#c98f66', '#9a6340', '#7a4a2e', '#fbe0cf'].map(hex);
-  const PANT_FAMS = [0, 2, 3, 6, 7, 0, 4, 8, 2, 0];
-  function look(n) { // un look completo: maglia, pantaloni, scarpe, guanto, capelli, pelle
-    const f = Math.floor(n / 10) % 12, k = n % 10, tp = outfitPal(f, k); let pp = (tp + 5 + k) % 16; if (pp === tp) pp = (pp + 1) % 16;
-    return { top: { f, P: PC[tp] }, pants: { f: PANT_FAMS[k], P: PC[pp] }, shoes: k % 2 ? PC[(pp + 8) % 16][3] : PC[(pp + 8) % 16][0], glove: PC[(tp + 3) % 16][1], hair: HAIRS[(n * 3 + k) % 8], skin: SKINS[(n + k) % 6], tp, pp };
-  }
-  const LOOKS = []; for (let n = 0; n < 120; n++) LOOKS.push(look(n));
-  OUTFIT_FAMS.forEach((fam, f) => { for (let k = 0; k < 10; k++) { const n = f * 10 + k, L = LOOKS[n]; OUTFITS.push({ id: 'o' + n, fam, f, k, n, pal: L.tp, name: fam + ' ' + PALS[L.tp][0] + ' + pantaloni ' + PALS[L.pp][0] }); } });
-  function lookOf(id) { if (!id || id === 'original') return null; const m = /^o(\d+)$/.exec(id), q = /^(\d+):(\d+)$/.exec(id); const n = m ? +m[1] : q ? (+q[1] * 10 + +q[2]) : 0; return { n: n % 120, L: LOOKS[n % 120] }; }
-  // temi pronti: scenografia + vestito + doppioni
+  // temi pronti: scenografia (+ doppioni colorati)
   const THEMES = [
-    ['Notte in discoteca', '2:0', '9:0', 1], ['Neon anni 80', '0:0', '0:0', 0], ['Tramonto a Miami', '1:0', '2:2', 0], ['Oceano', '3:3', '2:3', 0],
-    ['Festa di coriandoli', '14:2', '5:2', 1], ['Spazio profondo', '5:0', '10:0', 0], ['Citta di notte', '6:1', '1:1', 0], ['Giungla', '12:3', '7:1', 0],
-    ['Ghiaccio', '13:2', '8:3', 0], ['Fuoco e lava', '4:4', '2:1', 1], ['Palco da concerto', '11:0', '1:4', 1], ['Bolle di caramella', '7:2', '3:2', 0],
-    ['Equalizer', '10:0', '0:6', 0], ['Tunnel del tempo', '13:0', '11:0', 1], ['Montagne dorate', '12:0', '8:1', 0], ['Strisce pop', '8:2', '5:4', 1],
-    ['Rombi elettrici', '9:5', '6:2', 0], ['Onde lavanda', '3:1', '2:6', 0], ['Raggi d\'oro', '4:3', '8:0', 0], ['Discoteca ciliegia', '2:6', '4:1', 1],
-    ['Cielo e sole', '1:7', '3:7', 0], ['Mimetico', '12:5', '7:0', 1], ['Ologramma', '0:6', '11:3', 0], ['Glitter party', '14:0', '9:4', 1],
-  ].map((t, i) => ({ id: 'T' + i, name: t[0], scene: t[1], outfit: t[2], dupes: t[3] }));
+    ['Notte in discoteca', '2:0', 1], ['Neon anni 80', '0:0', 0], ['Tramonto a Miami', '1:0', 0], ['Oceano', '3:3', 0],
+    ['Festa di coriandoli', '14:2', 1], ['Spazio profondo', '5:0', 0], ['Citta di notte', '6:1', 0], ['Giungla', '12:3', 0],
+    ['Ghiaccio', '13:2', 0], ['Fuoco e lava', '4:4', 1], ['Palco da concerto', '11:0', 1], ['Bolle di caramella', '7:2', 0],
+    ['Equalizer', '10:0', 0], ['Tunnel del tempo', '13:0', 1], ['Montagne dorate', '12:0', 0], ['Strisce pop', '8:2', 1],
+    ['Rombi elettrici', '9:5', 0], ['Onde lavanda', '3:1', 0], ['Raggi d\'oro', '4:3', 0], ['Discoteca ciliegia', '2:6', 1],
+  ].map((t, i) => ({ id: 'T' + i, name: t[0], scene: t[1], dupes: t[2] }));
   const OLD = { neon: '0:0', sunset: '1:0', disco: '2:0', onde: '3:0', none: '0:0' };
 
   function rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -101,48 +89,6 @@
     }
   }
 
-  // ---------------- vestiti ----------------
-  function colorAt(f, P, nx, ny, x, y, t, k, lum) {
-    const D = P[0], A = P[1], B = P[2], L = P[3];
-    switch (f) {
-      case 0: return A;
-      case 1: return ny < 0.48 ? A : B;
-      case 2: return mix(A, B, Math.min(1, Math.max(0, ny)));
-      case 3: return Math.floor(ny * 14) % 2 ? A : B;
-      case 4: return Math.floor((nx + ny) * 12) % 2 ? A : B;
-      case 5: { const sx = (x % 14) - 7, sy = (y % 14) - 7; return sx * sx + sy * sy < 12 ? L : A; }
-      case 6: return (Math.floor(x / 10) + Math.floor(y / 10)) % 2 ? A : B;
-      case 7: { const v = Math.sin(x * 0.09 + Math.sin(y * 0.07) * 2) + Math.sin(y * 0.11 + Math.cos(x * 0.05) * 2); return v > 0.6 ? B : v > -0.4 ? A : D; }
-      case 8: { const s = Math.sin(ny * 9 + nx * 2 + t * 1.2); return mix(A, L, Math.max(0, s) * 0.9); }
-      case 9: return rnd(x * 7 + y * 13 + Math.floor(t * 12)) > 0.985 ? [255, 255, 255] : A;
-      case 10: { const s = Math.sin(nx * 6 + ny * 4 + t * 0.4) * 0.5 + 0.5; return rnd(x * 3 + y * 5) > 0.992 ? L : mix(mix(D, A, 0.55), B, s * 0.6); }
-      default: return hsl(ny * 220 + t * 60 + k * 36, 0.85, 0.55);
-    }
-  }
-
-  // parti del corpo (da scheletro): 0 capelli, 1 pelle, 2 maglia, 3 guanto (mano destra), 4 pantaloni, 5 scarpe
-  const SEGS = [ // [a, b, raggio (x larghezza spalle), parte]
-    [0, 0, 0.62, 1], [7, 8, 0.45, 1], [11, 12, 0.5, 2], [11, 23, 0.42, 2], [12, 24, 0.42, 2], [23, 24, 0.5, 2], [11, 13, 0.27, 2], [12, 14, 0.27, 2], [13, 15, 0.23, 2], [14, 16, 0.23, 2],
-    [15, 19, 0.2, 1], [16, 20, 0.22, 3], [23, 25, 0.36, 4], [24, 26, 0.36, 4], [25, 27, 0.3, 4], [26, 28, 0.3, 4], [27, 31, 0.2, 5], [28, 32, 0.2, 5], [27, 29, 0.18, 5], [28, 30, 0.18, 5],
-  ];
-  function labels(W, H, m, pose) {
-    const lab = new Uint8Array(W * H), al = m.alpha, [x0, y0, x1, y1] = m.box;
-    if (!pose) { for (let i = 0; i < al.length; i++) if (al[i]) { const ny = (((i / W) | 0) - y0) / (y1 - y0); lab[i] = ny < 0.1 ? 1 : ny < 0.5 ? 2 : ny < 0.92 ? 4 : 5; } return lab; }
-    const P = pose.map((q) => [q[0] * W, q[1] * H, q[2]]), sw = Math.max(12, Math.hypot(P[11][0] - P[12][0], P[11][1] - P[12][1]));
-    const segs = []; for (const [a, b, r, part] of SEGS) { const A = P[a], B = P[b]; if (A[2] < 0.25 || B[2] < 0.25) continue; segs.push([A[0], A[1], B[0], B[1], r * sw, part]); }
-    const hc = P[0], hairY = hc[1] - 0.18 * sw;
-    for (let i = 0; i < al.length; i++) {
-      if (!al[i]) continue; const x = i % W, y = (i / W) | 0; let best = 1e9, part = 2;
-      for (const [ax, ay, bx, by, r, pt] of segs) {
-        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let u = l2 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
-        const d = Math.hypot(x - (ax + u * dx), y - (ay + u * dy)) / r; if (d < best) { best = d; part = pt; }
-      }
-      if (part === 1 && Math.abs(x - hc[0]) < 0.8 * sw && y < hairY && y > hc[1] - 1.2 * sw) part = 0;
-      lab[i] = part;
-    }
-    return lab;
-  }
-
   function create(canvas) {
     const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
     const vc = mk(W, H), vg = vc.getContext('2d', { willReadFrequently: true });
@@ -163,19 +109,13 @@
       for (let i = 0; i < a.length; i++) { const v = (d[i * 4 + 3] - 100) * 2.4; a[i] = v < 0 ? 0 : v > 255 ? 255 : v; if (a[i] > 60) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
       last = { idx, alpha: a, mask, box: [x0, y0, Math.max(x0 + 1, x1), Math.max(y0 + 1, y1)] }; return last;
     }
-    function person(vd, m, outfit, t, pose) {
-      const out = pg.createImageData(W, H), o = out.data, al = m.alpha, [x0, y0, x1, y1] = m.box, lk = lookOf(outfit), lab = lk ? labels(W, H, m, pose) : null;
+    // ballerino: com'e' nel video (tint = null) oppure tinto con un colore, alla Just Dance
+    function person(vd, m, tint) {
+      const out = pg.createImageData(W, H), o = out.data, al = m.alpha;
       for (let i = 0; i < al.length; i++) {
         const a = al[i]; if (!a) continue; const q = i * 4;
-        if (!lk) { o[q] = vd[q]; o[q + 1] = vd[q + 1]; o[q + 2] = vd[q + 2]; }
-        else {
-          const x = i % W, y = (i / W) | 0, l = Math.pow((vd[q] * 0.3 + vd[q + 1] * 0.59 + vd[q + 2] * 0.11) / 255, 0.55), part = lab[i], L = lk.L; let c, sh = 0.62 + 0.55 * l;
-          const nx = (x - x0) / (x1 - x0), ny = (y - y0) / (y1 - y0);
-          if (part === 2) { c = colorAt(L.top.f, L.top.P, nx, ny, x, y, t, lk.n % 10, l); if (L.top.f === 9 || L.top.f === 10) sh = 0.75 + 0.4 * l; }
-          else if (part === 4) { c = colorAt(L.pants.f, L.pants.P, nx, ny, x, y, t, lk.n % 10, l); }
-          else if (part === 5) c = L.shoes; else if (part === 3) { c = L.glove; sh = 0.9 + 0.3 * l; } else if (part === 0) { c = L.hair; sh = 0.7 + 0.4 * l; } else { c = L.skin; sh = 0.8 + 0.3 * l; }
-          o[q] = Math.min(255, c[0] * sh); o[q + 1] = Math.min(255, c[1] * sh); o[q + 2] = Math.min(255, c[2] * sh);
-        }
+        if (!tint) { o[q] = vd[q]; o[q + 1] = vd[q + 1]; o[q + 2] = vd[q + 2]; }
+        else { const l = Math.pow((vd[q] * 0.3 + vd[q + 1] * 0.59 + vd[q + 2] * 0.11) / 255, 0.55), sh = 0.5 + 0.85 * l; o[q] = Math.min(255, tint[0] * sh); o[q + 1] = Math.min(255, tint[1] * sh); o[q + 2] = Math.min(255, tint[2] * sh); }
         o[q + 3] = a;
       }
       pg.putImageData(out, 0, 0); return pc;
@@ -185,24 +125,21 @@
       if (glow) { g.shadowColor = color; g.shadowBlur = 16; }
       g.drawImage(layer, 0, 0); if (glow) g.drawImage(layer, 0, 0); g.restore();
     }
-    function glowOf(outfit) { const lk = lookOf(outfit); return lk ? css(lk.L.top.P[1]) : '#ff4fa3'; }
-    function nextOutfit(outfit, n) { const lk = lookOf(outfit === 'original' ? 'o0' : outfit); return 'o' + ((lk.n + n) % 120); }
     function draw(a) {
-      const opts = Object.assign({ scene: '0:0', outfit: 'o0', mirror: true, glow: true, dupes: 0 }, a.opts || {});
-      if (opts.dancer === 'original') opts.outfit = 'original';
+      const opts = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, a.opts || {});
       const t = a.t, bpm = a.bpm || 100, per = 60 / bpm, ph = ((((t - (a.offset || 0)) / per) % 1) + 1) % 1, pulse = Math.exp(-ph * 4);
       scene(g, W, H, opts.scene, t, ph, pulse, bpm);
       if (!a.video || !a.mask) return;
       vg.drawImage(a.video, 0, 0, W, H);
-      const vd = vg.getImageData(0, 0, W, H).data, m = maskAlpha(a.mask, t);
+      const vd = vg.getImageData(0, 0, W, H).data, m = maskAlpha(a.mask, t), sp = PC[scenePal(...String(opts.scene).split(':').map(Number))] || PC[0];
       if (opts.dupes) {
-        const o1 = nextOutfit(opts.outfit, 37), o2 = nextOutfit(opts.outfit, 73);
-        put(person(vd, m, o1, t, a.pose), glowOf(o1), opts.glow, !opts.mirror, -W * 0.3, 0.74);
-        put(person(vd, m, o2, t, a.pose), glowOf(o2), opts.glow, !opts.mirror, W * 0.3, 0.74);
+        const c1 = sp[1], c2 = sp[2];
+        put(person(vd, m, c1), css(c1), opts.glow, !opts.mirror, -W * 0.3, 0.74);
+        put(person(vd, m, c2), css(c2), opts.glow, !opts.mirror, W * 0.3, 0.74);
       }
-      put(person(vd, m, opts.outfit, t, a.pose), glowOf(opts.outfit), opts.glow, opts.mirror, 0, 1);
+      put(person(vd, m, opts.tint ? sp[1] : null), opts.glow ? (opts.tint ? css(sp[1]) : css(sp[3])) : '#000', opts.glow, opts.mirror, 0, 1);
     }
     return { draw };
   }
-  root.MoveFx = { create, SCENES, OUTFITS, THEMES, SCENE_FAMS, OUTFIT_FAMS };
+  root.MoveFx = { create, SCENES, THEMES, SCENE_FAMS, PC: PC };
 })(typeof window !== 'undefined' ? window : this);
