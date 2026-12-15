@@ -538,7 +538,7 @@
       id: S.id || MoveStore.newId(),
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
-      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx,
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value,
       hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
@@ -562,7 +562,7 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
+    $('hand').value = c.hand || 'right'; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

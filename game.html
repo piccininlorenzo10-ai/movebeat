@@ -18,6 +18,7 @@
   #flags.many .avatar { display:none; } #flags.many .nm { max-width:9vw; font-size:min(1.3vw,2.2vh); } #flags.many .sc { font-size:min(1.9vw,3.2vh); } #flags.many .stars { font-size:min(1.3vw,2.2vh); letter-spacing:0; }
   #flags.many .judge { font-size:min(1.7vw,2.8vh); white-space:nowrap; }
   #podium.many { flex-wrap:wrap; max-width:96vw; gap:1.2vw; } #podium.many .pod { width:min(14vw,24vh); padding:1.2vh .4vw; } #podium.many .pod .pt { font-size:min(2.2vw,3.6vh); } #podium.many .pod .avatar { width:min(3vw,5vh); font-size:min(1.6vw,2.6vh); } #podium.many .pod.first { transform:none; }
+  #sInfo { white-space:pre-line; }
   .flag.gone { opacity:.35; filter:grayscale(1); }
   .flag .row { display:flex; align-items:center; gap:.8vw; width:100%; justify-content:center; }
   .avatar { width:min(4.4vw,7.4vh); aspect-ratio:1; border-radius:50%; background:var(--c); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:min(2.2vw,3.8vh); text-shadow:0 .3vh 0 #0006; box-shadow:0 .4vh 0 #0006, inset 0 -.6vh 0 #0003; flex:none; }
@@ -99,7 +100,7 @@
     moves = choreo.moves.slice().sort((a, b) => a.t - b.t).map((m, i) => ({ i, t: m.t, g: m.g ? 1 : 0, done: false, best: -1, bestPk: 0 }));
     $('title').innerHTML = esc(choreo.title) + '<small>' + esc(choreo.artist || '') + '</small>';
     try { bestSong = (JSON.parse(localStorage.getItem('mb_best') || '{}')[id]) || null; } catch (e) {}
-    makePictos();
+    MIRROR = !(choreo.fx && choreo.fx.mirror === false); makePictos();
   }
 
   // ---------- giocatori ----------
@@ -177,6 +178,14 @@
     if (!poses) return null; const FR = poses.frames, x = Math.max(0, Math.min(FR.length - 1, t / poses.step)), i0 = Math.floor(x), i1 = Math.min(FR.length - 1, i0 + 1), u = x - i0, A = FR[i0], B = FR[i1];
     if (!A || !A.p) return null; return B && B.p ? A.p.map((a, k) => [a[0] + (B.p[k][0] - a[0]) * u, a[1] + (B.p[k][1] - a[1]) * u, Math.min(a[2], B.p[k][2])]) : A.p;
   }
+  let MIRROR = true; // lo schermo e' uno specchio (come in Just Dance): la mano segnata e' quella dello stesso nome
+  function handInfo() {
+    const h = choreo.hand || 'right';
+    if (h === 'body') return { arms: 'both', text: 'Tieni il telefono nella mano che preferisci e balla con tutto il corpo' };
+    if (h === 'both') return { arms: 'both', text: 'Tieni il telefono in una mano qualsiasi: contano tutte e due le braccia' };
+    const real = (h === 'right') === MIRROR ? 'destra' : 'sinistra';
+    return { arms: h, text: 'Tieni il telefono nella mano ' + real };
+  }
   const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
   function makePictos() {
     for (const m of moves) {
@@ -185,12 +194,12 @@
       if (P) {
         const sx = (P[11][0] + P[12][0]) / 2, sy = (P[11][1] + P[12][1]) / 2, hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, L = Math.max(0.05, Math.hypot(sx - hx, sy - hy)), k = 52 / L, cx = 100, cy = 98;
         // il video del gioco e' specchiato: la figurina e' specchiata come lo schermo
-        const X = (q) => cx - (q[0] - hx) * k * (poses.w / poses.h), Y = (q) => cy + (q[1] - hy) * k;
+        const X = (q) => cx + (MIRROR ? -1 : 1) * (q[0] - hx) * k * (poses.w / poses.h), Y = (q) => cy + (q[1] - hy) * k;
         g.lineCap = 'round'; g.lineJoin = 'round';
         const col = gold ? '#ffe680' : '#ffffff';
-        for (const [a, b] of BONES) { const A = P[a], B = P[b]; if (A[2] < 0.25 || B[2] < 0.25) continue; const hand = (a === 12 && b === 14) || (a === 14 && b === 16); g.strokeStyle = hand ? '#3df2ff' : col; g.lineWidth = hand ? 17 : 13; g.beginPath(); g.moveTo(X(A), Y(A)); g.lineTo(X(B), Y(B)); g.stroke(); }
+        for (const [a, b] of BONES) { const A = P[a], B = P[b]; if (A[2] < 0.25 || B[2] < 0.25) continue; const HI = handInfo().arms, hand = ((HI === 'right' || HI === 'both') && ((a === 12 && b === 14) || (a === 14 && b === 16))) || ((HI === 'left' || HI === 'both') && ((a === 11 && b === 13) || (a === 13 && b === 15))); g.strokeStyle = hand ? '#3df2ff' : col; g.lineWidth = hand ? 17 : 13; g.beginPath(); g.moveTo(X(A), Y(A)); g.lineTo(X(B), Y(B)); g.stroke(); }
         const H = P[0]; g.fillStyle = col; g.beginPath(); g.arc(X(H), Y(H) - 2, 17, 0, 7); g.fill();
-        const W = P[16]; if (W[2] > 0.25) { g.fillStyle = '#3df2ff'; g.beginPath(); g.arc(X(W), Y(W), 12, 0, 7); g.fill(); }
+        const HI2 = handInfo().arms; for (const wi of (HI2 === 'both' ? [15, 16] : HI2 === 'left' ? [15] : [16])) { const W = P[wi]; if (W[2] > 0.25) { g.fillStyle = '#3df2ff'; g.beginPath(); g.arc(X(W), Y(W), 12, 0, 7); g.fill(); } }
       }
       PIC.push(c);
     }
@@ -227,9 +236,9 @@
     const opts = (choreo.fx && typeof choreo.fx === 'object') ? choreo.fx : { scene: '0:0', mirror: true, glow: true };
     if (mask) {
       if (!fxr) fxr = MoveFx.create(stage);
-      fxr.draw({ video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: true }) });
+      fxr.draw({ video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR }) });
     } else {
-      const W = stage.width, H = stage.height; sg.save(); sg.translate(W, 0); sg.scale(-1, 1); sg.drawImage(vid, 0, 0, W, H); sg.restore();
+      const W = stage.width, H = stage.height; sg.save(); if (MIRROR) { sg.translate(W, 0); sg.scale(-1, 1); } sg.drawImage(vid, 0, 0, W, H); sg.restore();
     }
   }
   function frame() {
@@ -279,8 +288,8 @@
 
   (async function () {
     try {
-      await load(); setupPlayers(); requestAnimationFrame(frame);
-      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '');
+      await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setupPlayers(); requestAnimationFrame(frame);
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text;
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
