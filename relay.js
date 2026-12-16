@@ -100,7 +100,7 @@
     const cur = ps.val() || {};
     const ids = Object.keys(cur);
     if (ids.length >= MAX_PLAYERS) {
-      throw Object.assign(new Error('La partita e\' piena (massimo 8 giocatori).'), { code: 'full' });
+      throw Object.assign(new Error('La partita è piena (massimo 8 giocatori).'), { code: 'full' });
     }
     const used = new Set(ids.map((i) => cur[i].color));
     const color = COLORS.find((c) => !used.has(c)) || COLORS[0];

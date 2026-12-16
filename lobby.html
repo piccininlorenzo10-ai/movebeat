@@ -165,10 +165,10 @@
     for (const p of players.values()) {
       const m = MoveMotion.median(p.offs);
       if (m.ok) { p.lat = m.lat; p.calibrated = true; p.rank = titles.find((t) => m.dev <= t[0])[1]; p.status = 'Pronto'; }
-      else { p.status = 'Scuoti piu\' forte!'; p.rank = ''; need = true; }
+      else { p.status = 'Scuoti più forte!'; p.rank = ''; need = true; }
     }
     renderFlags(false);
-    if (need && tries < 3) { phase = 'wait'; setMsg('Un altro giro!', 'Chi non si e\' sentito: muovi il telefono un po\' piu\' forte'); actBtn.hidden = false; actBtn.textContent = 'Ancora!'; actBtn.onclick = startWarm; return; }
+    if (need && tries < 3) { phase = 'wait'; setMsg('Un altro giro!', 'Chi non si è sentito: muovi il telefono un po\' più forte'); actBtn.hidden = false; actBtn.textContent = 'Ancora!'; actBtn.onclick = startWarm; return; }
     phase = 'ready'; setMsg('Tutti pronti!', 'Si va a ballare'); actBtn.hidden = false; actBtn.textContent = 'Via!'; actBtn.onclick = go;
     try { const o = {}; for (const p of players.values()) o[p.id] = p.lat; sessionStorage.setItem('mb_lat', JSON.stringify(o)); } catch (e) {}
   }

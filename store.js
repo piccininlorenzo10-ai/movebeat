@@ -1,7 +1,7 @@
 // MoveBeat - archivio locale (sul computer) delle coreografie e delle canzoni.
 // Le canzoni restano solo sul tuo computer: non vengono caricate su internet.
 // Coreografia: { id, title, artist, bpm, offset, duration, moves:[{t, g}], hasAudio, audioName, createdAt }
-//   t = secondi dall'inizio della canzone, g = 1 se e' una mossa d'oro.
+//   t = secondi dall'inizio della canzone, g = 1 se è una mossa d'oro.
 (function (global) {
   'use strict';
   const DB_NAME = 'movebeat', DB_VERSION = 2;

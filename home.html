@@ -101,7 +101,7 @@
 <section id="s-score">
   <div class="top"><button class="back" data-go="home">&larr; Indietro</button><h2>Come si fanno i punti</h2><div class="wordmark">Move<b>Beat</b></div></div>
   <div class="sheet">
-    <div><h4>Stelle</h4><table id="tStars"></table><p style="color:var(--muted);margin:1.4vh 0 0">Il massimo di ogni canzone e' sempre</p><div class="big13">13.333</div></div>
+    <div><h4>Stelle</h4><table id="tStars"></table><p style="color:var(--muted);margin:1.4vh 0 0">Il massimo di ogni canzone è sempre</p><div class="big13">13.333</div></div>
     <div><h4>Giudizi</h4><table id="tJudge"></table><p style="color:var(--muted);margin:1.4vh 0 0">I punti di ogni mossa dipendono da quanto sei preciso. Le mosse d'oro valgono da 3 a 5 mosse normali; se le sbagli compare la X d'oro.</p></div>
   </div>
 </section>
@@ -121,7 +121,7 @@
   const fx = MoveFx.create($('bg')); const t0 = performance.now();
   (function loop() { fx.draw({ t: (performance.now() - t0) / 1000, bpm: 112, offset: 0, opts: { scene: BG[screen] } }); requestAnimationFrame(loop); })();
 
-  // logo: se c'e' logo.png lo usa, altrimenti la scritta
+  // logo: se c'è logo.png lo usa, altrimenti la scritta
   const li = $('logoImg'); li.onload = () => { li.style.display = 'block'; $('wm').style.display = 'none'; };
   li.src = 'logo.png?' + 1;
 

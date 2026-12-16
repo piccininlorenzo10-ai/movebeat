@@ -1,6 +1,6 @@
 /* MoveBeat - proposta delle mosse dal movimento del corpo.
    frames: [{t, p:[[x,y,vis]...33 punti MediaPipe]}] oppure p come oggetto {indice:[x,y,vis]}
-   opts: {hand:'auto'|'left'|'right'|'both', sens:0.5 (0..1, piu' alto = piu' mosse), bpm, snap:true/false, offset, golds:n} */
+   opts: {hand:'auto'|'left'|'right'|'both', sens:0.5 (0..1, più alto = più mosse), bpm, snap:true/false, offset, golds:n} */
 (function (root) {
   const LW = 15, RW = 16, LS = 11, RS = 12;
   function smooth(a, k) { return a.map((_, i) => { let s = 0, n = 0; for (let j = i - k; j <= i + k; j++) if (a[j] !== undefined) { s += a[j]; n++; } return s / n; }); }
@@ -32,7 +32,7 @@
       const en = vs.map((v) => v.reduce((a, b) => a + b, 0));
       const k = en[0] >= en[1] ? 0 : 1; series = vs[k]; used = k === 0 ? 'left' : 'right';
     } else if (vs.length > 1) {
-      // ogni punto del corpo e' scalato sulla propria "vivacita'", poi vale il piu' forte
+      // ogni punto del corpo è scalato sulla propria "vivacita'", poi vale il più forte
       const sc = vs.map((v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length); return (m + sd) || 1; });
       series = vs[0].map((_, i) => Math.max(...vs.map((v, j) => v[i] / sc[j])));
     } else series = vs[0];
@@ -45,12 +45,12 @@
     for (let i = 1; i < series.length - 1; i++) {
       if (series[i] > thr && series[i] >= series[i - 1] && series[i] > series[i + 1]) peaks.push({ t: frames[i].t, s: series[i] });
     }
-    // distanza minima: tieni i piu' forti
+    // distanza minima: tieni i più forti
     peaks.sort((a, b) => b.s - a.s);
     const kept = [];
     for (const p of peaks) if (kept.every((q) => Math.abs(q.t - p.t) >= minGap)) kept.push(p);
     kept.sort((a, b) => a.t - b.t);
-    // oro: i piu' forti, distanziati
+    // oro: i più forti, distanziati
     const dur = frames[frames.length - 1].t - frames[0].t;
     const ng = opts.golds !== undefined ? opts.golds : dur < 25 ? 1 : dur < 70 ? 2 : 3;
     const gold = new Set();

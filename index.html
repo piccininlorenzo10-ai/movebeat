@@ -279,7 +279,7 @@
       showJudge(p, { key:'\u266A', color:p.color });
       return;
     }
-    // trova il tempo piu' vicino
+    // trova il tempo più vicino
     const idx = Math.round((t - test.t0) / test.period);
     if (idx < test.countIn || idx >= test.countIn + test.beats) return;
     const d = Math.abs(t - (test.t0 + idx * test.period));

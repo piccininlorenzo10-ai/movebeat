@@ -178,7 +178,7 @@
     if (!poses) return null; const FR = poses.frames, x = Math.max(0, Math.min(FR.length - 1, t / poses.step)), i0 = Math.floor(x), i1 = Math.min(FR.length - 1, i0 + 1), u = x - i0, A = FR[i0], B = FR[i1];
     if (!A || !A.p) return null; return B && B.p ? A.p.map((a, k) => [a[0] + (B.p[k][0] - a[0]) * u, a[1] + (B.p[k][1] - a[1]) * u, Math.min(a[2], B.p[k][2])]) : A.p;
   }
-  let MIRROR = true; // lo schermo e' uno specchio (come in Just Dance): la mano segnata e' quella dello stesso nome
+  let MIRROR = true; // lo schermo è uno specchio (come in Just Dance): la mano segnata è quella dello stesso nome
   function handInfo() {
     const h = choreo.hand || 'right';
     if (h === 'body') return { arms: 'both', text: 'Tieni il telefono nella mano che preferisci e balla con tutto il corpo' };
@@ -193,7 +193,7 @@
       g.fillStyle = gold ? '#3a2a00' : '#2a0d55'; g.strokeStyle = gold ? '#ffd21f' : '#ff4fa3'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 188, 188, 30); g.fill(); g.stroke();
       if (P) {
         const sx = (P[11][0] + P[12][0]) / 2, sy = (P[11][1] + P[12][1]) / 2, hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, L = Math.max(0.05, Math.hypot(sx - hx, sy - hy)), k = 52 / L, cx = 100, cy = 98;
-        // il video del gioco e' specchiato: la figurina e' specchiata come lo schermo
+        // il video del gioco è specchiato: la figurina è specchiata come lo schermo
         const X = (q) => cx + (MIRROR ? -1 : 1) * (q[0] - hx) * k * (poses.w / poses.h), Y = (q) => cy + (q[1] - hy) * k;
         g.lineCap = 'round'; g.lineJoin = 'round';
         const col = gold ? '#ffe680' : '#ffffff';

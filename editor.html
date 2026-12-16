@@ -74,8 +74,8 @@
       <label>Battiti al minuto<input type="number" id="bpm" min="40" max="240" step="0.1" value="100"></label>
       <label>Il battito 1 &egrave; a (secondi)<input type="number" id="offset" min="0" step="0.01" value="0"></label>
       <button id="auto" class="pink" title="Ascolta la musica e trova da solo il tempo e il primo battito">Trova i battiti da solo</button>
-      <button id="x2" title="Se il tempo trovato e' la meta' di quello giusto">&times;2</button>
-      <button id="d2" title="Se il tempo trovato e' il doppio di quello giusto">&divide;2</button>
+      <button id="x2" title="Se il tempo trovato è la metà di quello giusto">&times;2</button>
+      <button id="d2" title="Se il tempo trovato è il doppio di quello giusto">&divide;2</button>
       <button id="tap" title="Tocca a tempo sulla musica per trovare i battiti al minuto">Batti il tempo</button>
       <button id="beat1" title="Imposta come primo battito il punto dove sei adesso">Battito 1 qui</button>
     </div>
@@ -203,7 +203,7 @@
     S.isVideo = !!au.videoWidth;
     $('vidWrap').style.display = S.isVideo ? 'flex' : 'none';
     $('posePanel').style.display = S.isVideo ? 'block' : 'none'; showFx();
-    $('vidInfo').textContent = S.isVideo ? 'Clicca il video per play/pausa. Il video e\' quello che vedranno i giocatori nel gioco.' : '';
+    $('vidInfo').textContent = S.isVideo ? 'Clicca il video per play/pausa. Il video è quello che vedranno i giocatori nel gioco.' : '';
     au.playbackRate = num('rate', 1);
     if (blob.size > 250 * 1024 * 1024) { peaks = null; draw(); return; } // file molto grandi: niente forma d'onda
     try {
@@ -257,7 +257,7 @@
       const r = MoveBeats.detect(mono, monoSr);
       if (!r) { say('Non sono riuscito a trovare il tempo: prova con "Batti il tempo".', 'err'); return; }
       $('bpm').value = r.bpm; $('offset').value = r.offset.toFixed(3); draw();
-      say('Trovati ' + r.bpm + ' battiti al minuto, primo battito a ' + r.offset.toFixed(2) + ' s. Attiva "Suono sui battiti" per sentire se vanno a tempo; se sembrano il doppio o la meta\', usa x2 o /2.', 'ok');
+      say('Trovati ' + r.bpm + ' battiti al minuto, primo battito a ' + r.offset.toFixed(2) + ' s. Attiva "Suono sui battiti" per sentire se vanno a tempo; se sembrano il doppio o la metà, usa x2 o /2.', 'ok');
     }, 30);
   });
   function wrapOffset() { const per = 60 / num('bpm', 100); let o = num('offset', 0); o = ((o % per) + per) % per; $('offset').value = o.toFixed(3); }
@@ -468,11 +468,11 @@
   });
   $('poseProp').addEventListener('click', () => {
     if (!S.poses) { poseSay('Prima premi "Analizza il corpo nel video".'); return; }
-    if (S.moves.length && !confirm('Ci sono gia\' ' + S.moves.length + ' mosse: le sostituisco con quelle proposte?')) return;
+    if (S.moves.length && !confirm('Ci sono già ' + S.moves.length + ' mosse: le sostituisco con quelle proposte?')) return;
     const frames = S.poses.frames.filter((f) => f.p);
     const r = PoseMoves.propose(frames, { hand: $('hand').value, sens: num('sens', 0.8), bpm: num('bpm', 0) || undefined, offset: num('offset', 0), snap: false });
     S.moves = r.moves.map((m) => ({ id: uid++, t: m.t, g: m.g })); S.sel = null; sortMoves(); counts(); draw();
-    poseSay('Proposte ' + r.moves.length + ' mosse (mano ' + (r.hand === 'right' ? 'destra' : r.hand === 'left' ? 'sinistra' : 'tutte e due') + '). Le d\'oro sono i movimenti piu\' forti. Se sono troppe o poche muovi "Quante mosse" e riprova; poi "Aggancia ai battiti" se vuoi.');
+    poseSay('Proposte ' + r.moves.length + ' mosse (mano ' + (r.hand === 'right' ? 'destra' : r.hand === 'left' ? 'sinistra' : 'tutte e due') + '). Le d\'oro sono i movimenti più forti. Se sono troppe o poche muovi "Quante mosse" e riprova; poi "Aggancia ai battiti" se vuoi.');
   });
   function drawSkeleton() {
     const c = $('sk'); if (!c) return; const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
@@ -497,7 +497,7 @@
   }
   fill('fxScene', MoveFx.SCENES, MoveFx.SCENE_FAMS);
   { const el = $('fxTheme'); const o = document.createElement('option'); o.value = ''; o.textContent = '(scelta libera)'; el.appendChild(o); for (const t of MoveFx.THEMES) { const q = document.createElement('option'); q.value = t.id; q.textContent = t.name; el.appendChild(q); } }
-  $('fxCount').textContent = MoveFx.SCENES.length + ' scenografie tra cui scegliere, piu\' ' + MoveFx.THEMES.length + ' temi pronti. Il ballerino resta com\'e\' nel video (vestiti veri).';
+  $('fxCount').textContent = MoveFx.SCENES.length + ' scenografie tra cui scegliere, più ' + MoveFx.THEMES.length + ' temi pronti. Il ballerino resta com\'è nel video (vestiti veri).';
   function showFx() { $('fxPanel').style.display = S.isVideo ? 'block' : 'none'; $('fxInfo').textContent = S.mask ? 'Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.' : 'Per vedere gli effetti premi prima "Analizza il corpo nel video": serve a ritagliare il ballerino.'; }
   function readFx() { S.fx = { scene: $('fxScene').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value, tint: $('fxTint').checked ? 1 : 0 }; }
   function writeFx() {

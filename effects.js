@@ -14,7 +14,7 @@
     ['Elettrico', '#050a30', '#2f5bff', '#00e5ff', '#e6fbff'], ['Bosco', '#0e1a0a', '#6fae32', '#c9a227', '#f0f5d0'],
     ['Cielo', '#1a3a7a', '#4fa8ff', '#ffffff', '#fff2b3'], ['Notte viola', '#07031a', '#6a1b9a', '#e040fb', '#ffe6ff'],
   ];
-  const SCENE_FAMS = ['Griglia', 'Sole', 'Discoteca', 'Onde', 'Raggi', 'Stelle', 'Citta', 'Bolle', 'Strisce', 'Rombi', 'Equalizer', 'Sipario', 'Montagne', 'Tunnel', 'Coriandoli'];
+  const SCENE_FAMS = ['Griglia', 'Sole', 'Discoteca', 'Onde', 'Raggi', 'Stelle', 'Città', 'Bolle', 'Strisce', 'Rombi', 'Equalizer', 'Sipario', 'Montagne', 'Tunnel', 'Coriandoli'];
   function hex(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   const PC = PALS.map((p) => p.slice(1).map(hex));
   const scenePal = (f, k) => (f * 5 + k * 2) % 16;
@@ -109,7 +109,7 @@
       for (let i = 0; i < a.length; i++) { const v = (d[i * 4 + 3] - 100) * 2.4; a[i] = v < 0 ? 0 : v > 255 ? 255 : v; if (a[i] > 60) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
       last = { idx, alpha: a, mask, box: [x0, y0, Math.max(x0 + 1, x1), Math.max(y0 + 1, y1)] }; return last;
     }
-    // ballerino: com'e' nel video (tint = null) oppure tinto con un colore, alla Just Dance
+    // ballerino: com\'è nel video (tint = null) oppure tinto con un colore, alla Just Dance
     function person(vd, m, tint) {
       const out = pg.createImageData(W, H), o = out.data, al = m.alpha;
       for (let i = 0; i < al.length; i++) {

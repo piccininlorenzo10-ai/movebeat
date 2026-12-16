@@ -41,7 +41,7 @@
     return o2;
   }
 
-  // Punteggio di una griglia: l'inviluppo deve essere alto sui battiti e piu' basso a meta' tra due battiti
+  // Punteggio di una griglia: l'inviluppo deve essere alto sui battiti e più basso a metà tra due battiti
   function at(env, t) { const i = Math.round(t); return Math.max(env[i - 1] || 0, env[i] || 0, env[i + 1] || 0); }
   function combScore(env, bpm, phaseSec) {
     const per = 60 / bpm / env.hopSec;
@@ -97,9 +97,9 @@
     for (let b = b0 - 0.1; b <= b0 + 0.1; b += 0.02) tryBpm(b);
     // tolleranza sul tempo del battito 1: tra 0 e un periodo
     const per = 60 / best.bpm;
-    let offset = best.phase - LAG; // l'inviluppo segna l'attacco un attimo dopo che e' avvenuto
+    let offset = best.phase - LAG; // l'inviluppo segna l'attacco un attimo dopo che è avvenuto
     if (offset < 0) offset += per;
-    // se il battito cade molto presto nel brano (< 0.05s) va bene cosi'
+    // se il battito cade molto presto nel brano (< 0.05s) va bene così
     while (offset - per >= 0) offset -= per;
     const confidence = Math.max(0, Math.min(1, best.raw / (cand[0].score + 1e-9) > 1 ? 1 : 0.5 + best.raw));
     return { bpm: Math.round(best.bpm * 10) / 10, offset: Math.round(offset * 1000) / 1000, confidence };

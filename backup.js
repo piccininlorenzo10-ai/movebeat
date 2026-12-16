@@ -18,7 +18,7 @@
 
   async function unpack(file) {
     const first = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    if (dec.decode(first.slice(0, 4)) !== MAGIC) throw new Error('Questo non e\' un file di backup di MoveBeat.');
+    if (dec.decode(first.slice(0, 4)) !== MAGIC) throw new Error('Questo non è un file di backup di MoveBeat.');
     const hl = new DataView(first.buffer).getUint32(4);
     const meta = JSON.parse(dec.decode(new Uint8Array(await file.slice(8, 8 + hl).arrayBuffer())));
     const c = meta.choreo; if (!c || !Array.isArray(c.moves)) throw new Error('File di backup rovinato.');
