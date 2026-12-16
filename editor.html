@@ -30,12 +30,12 @@
   button.big { font-size:20px; padding:16px 26px; }
   button.danger { background:#ff4b4b55; }
   canvas { width:100%; border-radius:14px; background:#0003; display:block; cursor:pointer; }
-  #cv { height:190px; } #ov { height:46px; }
+  #cv { height:120px; } #ov { height:46px; }
   #vidWrap { display:none; flex-direction:column; align-items:center; gap:6px; }
-  #vidBox { position:relative; width:100%; max-width:560px; line-height:0; }
+  #vidBox { position:relative; width:100%; max-width:400px; line-height:0; }
   #vidBox #vid { max-width:100%; }
   #sk { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; }
-  #vid { width:100%; max-width:560px; max-height:315px; background:#000; border-radius:14px; cursor:pointer; }
+  #vid { width:100%; max-width:400px; max-height:225px; background:#000; border-radius:14px; cursor:pointer; }
   .time { font-variant-numeric:tabular-nums; font-size:20px; font-weight:800; min-width:110px; }
   .msg { min-height:22px; font-size:14px; color:var(--muted); }
   .msg.ok { color:#9bea3a; } .msg.err { color:#ff9a9a; }
@@ -47,6 +47,16 @@
   ul.list .b { display:flex; gap:6px; flex-wrap:wrap; } ul.list button { padding:5px 12px; font-size:13px; }
   .count span { padding:3px 10px; border-radius:999px; background:#0004; font-weight:800; font-size:14px; }
   .count .g { color:var(--gold); } .count .n { color:var(--pink); }
+
+  .stepper { display:flex; gap:8px; flex-wrap:wrap; }
+  .stepper button { display:flex; align-items:center; gap:8px; background:#ffffff14; font-size:14px; }
+  .stepper button i { font-style:normal; width:24px; height:24px; border-radius:50%; background:#ffffff2a; display:flex; align-items:center; justify-content:center; font-size:13px; }
+  .stepper button.on { background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 3px 0 #7b0f56; } .stepper button.done i { background:#9bea3a; color:#123; }
+  .step { display:none; flex-direction:column; gap:12px; background:#0002; border-radius:16px; padding:14px; } .step.on { display:flex; }
+  .nav { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .gobtn { background:linear-gradient(#ffe066,#f2a900); color:#3a2500; font-weight:800; padding:9px 18px; border-radius:999px; text-decoration:none; }
+  details summary { cursor:pointer; color:var(--muted); font-size:14px; margin-bottom:8px; }
+  #player { display:flex; flex-direction:column; gap:10px; }
 </style>
 </head>
 <body>
@@ -57,43 +67,59 @@
 
 <div class="grid">
   <section class="panel" id="main">
-    <h3>1. Il video del balletto (o solo la canzone)</h3>
-    <div class="row">
+    <div class="stepper" id="stepper">
+      <button data-go="1"><i>1</i>Video</button><button data-go="2"><i>2</i>Ritmo</button><button data-go="3"><i>3</i>Mosse</button><button data-go="4"><i>4</i>Aspetto</button><button data-go="5"><i>5</i>Salva</button>
+    </div>
+    <div id="player">
+    <div class="row"><button id="play" class="pink">&#9654; Play</button><span class="time" id="time">0:00.0</span></div>
+    <div id="vidWrap"><div id="vidBox"><video id="vid" playsinline preload="auto"></video><canvas id="sk"></canvas></div><div id="vidInfo" class="hint"></div></div>
+    <canvas id="cv" width="1200" height="190"></canvas>
+    <canvas id="ov" width="1200" height="46"></canvas>
+    
+    </div>
+
+    <div class="step" data-step="1">
+      <h3>1 &middot; Scegli il balletto</h3>
+      <div class="hint">Scegli il video con la musica (MP4 o WebM) o solo la canzone. Resta sul tuo computer: non viene caricato su internet.</div>
+      <div class="row">
       <label>Scegli il video o la canzone dal tuo computer<input type="file" id="file" accept="video/*,audio/*"></label>
       <span class="hint">oppure</span>
       <label>Ritmo di prova
         <span class="row"><input type="number" id="clickBpm" value="100" min="60" max="180" step="1" style="width:78px"><button id="makeClick">Crea ritmo</button></span>
       </label>
     </div>
-    <div class="hint">Il video, con la sua musica, resta solo sul tuo computer: non viene caricato su internet. Meglio il formato MP4 o WebM.</div>
-
-    <h3>2. Il tempo</h3>
-    <div class="row">
-      <label>Titolo<input type="text" id="title" maxlength="40" placeholder="Nome del balletto"></label>
-      <label>Artista<input type="text" id="artist" maxlength="40" placeholder="(facoltativo)"></label>
-      <label>Battiti al minuto<input type="number" id="bpm" min="40" max="240" step="0.1" value="100"></label>
-      <label>Il battito 1 &egrave; a (secondi)<input type="number" id="offset" min="0" step="0.01" value="0"></label>
-      <button id="auto" class="pink" title="Ascolta la musica e trova da solo il tempo e il primo battito">Trova i battiti da solo</button>
-      <button id="x2" title="Se il tempo trovato è la metà di quello giusto">&times;2</button>
-      <button id="d2" title="Se il tempo trovato è il doppio di quello giusto">&divide;2</button>
-      <button id="tap" title="Tocca a tempo sulla musica per trovare i battiti al minuto">Batti il tempo</button>
-      <button id="beat1" title="Imposta come primo battito il punto dove sei adesso">Battito 1 qui</button>
+    
+      <div class="row"><label>Titolo<input type="text" id="title" maxlength="40" placeholder="Nome del balletto"></label>
+      <label>Artista<input type="text" id="artist" maxlength="40" placeholder="(facoltativo)"></label></div>
+      <div class="nav"><span></span><button class="pink" data-go="2">Avanti: il ritmo &rarr;</button></div>
     </div>
 
-    <h3>3. Segna le mosse</h3>
-    <div class="row">
-      <button id="play" class="pink">&#9654; Play</button>
-      <span class="time" id="time">0:00.0</span>
-      <label>Velocit&agrave;
-        <select id="rate"><option value="0.5">0,5x</option><option value="0.75">0,75x</option><option value="1" selected>1x</option></select>
-      </label>
-      <label>Correzione tocco (ms)<input type="number" id="tapLat" value="0" step="10" min="-300" max="300"></label>
-      <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="ticks" checked> Suono sulle mosse</label>
-      <label style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="btick"> Suono sui battiti</label>
+    <div class="step" data-step="2">
+      <h3>2 &middot; Il ritmo</h3>
+      <div class="hint">Premi il bottone rosa: il computer ascolta la musica e trova da solo i battiti. Se il numero ti sembra la metà o il doppio, usa &times;2 o &divide;2.</div>
+      <div class="row">
+        <button id="auto" class="pink big" title="Ascolta la musica e trova da solo il tempo e il primo battito">Trova i battiti da solo</button>
+        <button id="x2" title="Se il tempo trovato è la metà di quello giusto">&times;2</button>
+        <button id="d2" title="Se il tempo trovato è il doppio di quello giusto">&divide;2</button>
+        <label>Battiti al minuto<input type="number" id="bpm" min="40" max="240" step="0.1" value="100"></label>
+        <label>Il battito 1 &egrave; a (secondi)<input type="number" id="offset" min="0" step="0.01" value="0"></label>
+      </div>
+      <details><summary>Altre opzioni</summary><div class="row">
+        <button id="tap" title="Tocca a tempo sulla musica per trovare i battiti al minuto">Batti il tempo</button>
+        <button id="beat1" title="Imposta come primo battito il punto dove sei adesso">Battito 1 qui</button>
+        <label>Velocit&agrave;<select id="rate"><option value="0.5">0,5x</option><option value="0.75">0,75x</option><option value="1" selected>1x</option></select></label>
+        <label>Correzione tocco (ms)<input type="number" id="tapLat" value="0" step="10" min="-300" max="300"></label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="ticks" checked> Suono sulle mosse</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="btick"> Suono sui battiti</label>
+      </div></details>
+      <div class="nav"><button data-go="1">&larr; Indietro</button><button class="pink" data-go="3">Avanti: le mosse &rarr;</button></div>
     </div>
-    <div id="vidWrap"><div id="vidBox"><video id="vid" playsinline preload="auto"></video><canvas id="sk"></canvas></div><div id="vidInfo" class="hint"></div></div>
-    <div id="posePanel" style="display:none">
-      <h3 style="margin-top:18px">2. Riconoscimento del corpo</h3>
+
+    <div class="step" data-step="3">
+      <h3>3 &middot; Le mosse</h3>
+      <div class="hint">Il computer guarda il video e propone le mosse seguendo la mano che conta (resta tutto sul tuo computer). Poi puoi correggerle a mano.</div>
+      <div id="posePanel" style="display:none">
+      
       <div class="row">
         <button id="poseGo" class="pink">Analizza il corpo nel video</button>
         <label>Mano che conta
@@ -106,26 +132,9 @@
       <div class="hint" id="poseInfo">Il computer guarda il video e segue il corpo (resta tutto sul tuo computer). Dura circa quanto il video; tieni aperta la pagina.</div>
       <div style="height:8px;background:#2a1f45;border-radius:6px;overflow:hidden;display:none" id="poseBarW"><div id="poseBar" style="height:100%;width:0;background:#ff4fa3"></div></div>
     </div>
-    <div id="fxPanel" style="display:none">
-      <h3 style="margin-top:18px">3. Sfondo e vestiti dei ballerini</h3>
-      <div class="hint" id="fxCount"></div>
+    
+      <details open><summary>Segna o correggi a mano</summary>
       <div class="row">
-        <label>Tema pronto<select id="fxTheme"></select></label>
-        <label>Scenografia<select id="fxScene"></select></label>
-        <label>Doppioni<select id="fxDupes"><option value="0" selected>Nessuno</option><option value="1">Due, specchiati e colorati</option></select></label>
-        <button id="fxRand" class="pink" style="margin-top:18px">Sorprendimi</button>
-      </div>
-      <div class="row">
-        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxMirror" checked> Specchiato</label>
-        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxGlow" checked> Contorno luminoso</label>
-        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxTint"> Ballerino colorato</label>
-      </div>
-      <div id="fxBox" style="max-width:560px"><canvas id="fx" width="560" height="315" style="width:100%;border-radius:14px;background:#12082a"></canvas></div>
-      <div class="hint" id="fxInfo">Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.</div>
-    </div>
-    <canvas id="cv" width="1200" height="190"></canvas>
-    <canvas id="ov" width="1200" height="46"></canvas>
-    <div class="row">
       <button id="addN" class="pink big">MOSSA <kbd>Spazio</kbd></button>
       <button id="addG" class="gold big">MOSSA D'ORO <kbd>G</kbd></button>
       <button id="del" class="danger">Elimina <kbd>Canc</kbd></button>
@@ -143,9 +152,39 @@
       <button id="snap" style="margin-top:18px">Aggancia ai battiti</button>
       <button id="clear" class="danger" style="margin-top:18px">Cancella tutte le mosse</button>
     </div>
-    <div class="row">
-      <button id="save" class="pink big">Salva coreografia</button>
-      <div class="msg" id="msg"></div>
+    
+      </details>
+      <div class="nav"><button data-go="2">&larr; Indietro</button><button class="pink" data-go="4">Avanti: l'aspetto &rarr;</button></div>
+    </div>
+
+    <div class="step" data-step="4">
+      <h3>4 &middot; Sfondo e ballerini</h3>
+      <div id="fxPanel" style="display:none">
+      
+      <div class="hint" id="fxCount"></div>
+      <div class="row">
+        <label>Tema pronto<select id="fxTheme"></select></label>
+        <label>Scenografia<select id="fxScene"></select></label>
+        <label>Doppioni<select id="fxDupes"><option value="0" selected>Nessuno</option><option value="1">Due, specchiati e colorati</option></select></label>
+        <button id="fxRand" class="pink" style="margin-top:18px">Sorprendimi</button>
+      </div>
+      <div class="row">
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxMirror" checked> Specchiato</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxGlow" checked> Contorno luminoso</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxTint"> Ballerino colorato</label>
+      </div>
+      <div id="fxBox" style="max-width:560px"><canvas id="fx" width="560" height="315" style="width:100%;border-radius:14px;background:#12082a"></canvas></div>
+      <div class="hint" id="fxInfo">Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.</div>
+    </div>
+    
+      <div class="nav"><button data-go="3">&larr; Indietro</button><button class="pink" data-go="5">Avanti: salva &rarr;</button></div>
+    </div>
+
+    <div class="step" data-step="5">
+      <h3>5 &middot; Salva</h3>
+      <div class="hint">Salva la coreografia: poi la trovi nel gioco, tra le canzoni.</div>
+      <div class="row"><button id="save" class="pink big">Salva coreografia</button><div class="msg" id="msg"></div></div>
+      <div class="nav"><button data-go="4">&larr; Indietro</button><a class="gobtn" href="home.html#songs">Vai a giocare</a></div>
     </div>
   </section>
 
@@ -607,6 +646,15 @@
 
   window.__mbEditor = { drawFx, S, au, peaks: () => peaks, wait: () => poseBusy };
   refreshList(); draw();
+})();
+</script>
+
+<script>
+(function () {
+  const steps = [...document.querySelectorAll('.step')], pills = [...document.querySelectorAll('#stepper button')];
+  function go(n) { steps.forEach((e) => e.classList.toggle('on', +e.dataset.step === n)); pills.forEach((e) => { e.classList.toggle('on', +e.dataset.go === n); e.classList.toggle('done', +e.dataset.go < n); }); }
+  document.querySelectorAll('[data-go]').forEach((e) => e.addEventListener('click', () => go(+e.dataset.go)));
+  window.__mbStep = go; go(1);
 })();
 </script>
 </body>
