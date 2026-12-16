@@ -1,0 +1,22 @@
+/* MoveBeat - stile condiviso: vetro trasparente, luci al neon, sfondo che si muove */
+:root { --glass:rgba(255,255,255,.09); --glass-b:rgba(255,255,255,.2); --neon:#ff4fa3; --neon2:#3df2ff; }
+.glass, .panel, .side, .graph, .join { background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.05)) !important; border:1px solid var(--glass-b); backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5); box-shadow:0 10px 40px rgba(8,0,30,.45), inset 0 1px 0 rgba(255,255,255,.25); }
+/* sfondo animato per le pagine senza video */
+body.aurora { background:transparent !important; }
+body.aurora::before, body.aurora::after { content:""; position:fixed; z-index:-1; width:70vmax; height:70vmax; border-radius:50%; filter:blur(70px); opacity:.55; pointer-events:none; }
+body.aurora::before { left:-20vmax; top:-25vmax; background:radial-gradient(circle,#ff2fa0,transparent 65%); animation:auroraA 18s ease-in-out infinite alternate; }
+body.aurora::after { right:-25vmax; bottom:-30vmax; background:radial-gradient(circle,#2f6bff,transparent 65%); animation:auroraB 22s ease-in-out infinite alternate; }
+@keyframes auroraA { to { transform:translate(30vmax,20vmax) scale(1.2); } } @keyframes auroraB { to { transform:translate(-30vmax,-15vmax) scale(1.15); } }
+@media (prefers-reduced-motion:reduce) { body.aurora::before, body.aurora::after { animation:none; } }
+/* bottoni al neon */
+button.pink, .btn { background:linear-gradient(180deg,#ff6cc0,#e0289a) !important; box-shadow:0 4px 0 #7b0f56, 0 0 22px rgba(255,79,163,.55) !important; }
+button.pink:hover, .btn:hover { filter:brightness(1.12); }
+input[type=text], input[type=number], select { background:rgba(10,2,38,.45) !important; border:1px solid rgba(255,255,255,.22) !important; backdrop-filter:blur(6px); }
+input:focus, select:focus { outline:2px solid var(--neon2); outline-offset:1px; }
+
+.mbtn:not(.sel):not(:hover) { background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.07)); border:1px solid var(--glass-b); backdrop-filter:blur(14px); }
+.flag { background:linear-gradient(180deg,rgba(60,20,140,.55),rgba(20,6,70,.65)) !important; backdrop-filter:blur(14px) saturate(1.4); border-left:1px solid var(--glass-b); border-right:1px solid var(--glass-b); }
+#rail { filter:drop-shadow(0 0 16px rgba(255,79,163,.4)); }
+.ov { background:radial-gradient(ellipse at 50% 40%,rgba(60,15,130,.72),rgba(8,2,30,.9)) !important; backdrop-filter:blur(14px) saturate(1.3) !important; }
+.pod { backdrop-filter:blur(12px); border:1px solid var(--glass-b); }
+html:has(body.aurora) { background:#0d0426 !important; } body.aurora { min-height:100vh; }
