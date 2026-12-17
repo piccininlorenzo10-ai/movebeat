@@ -11,6 +11,7 @@
     const add = (name, blob, extra) => { meta.parts.push(Object.assign({ name, size: blob.size, type: blob.type || '' }, extra || {})); parts.push(blob); };
     if (media) add('media', media);
     if (poses) add('poses', new Blob([enc.encode(JSON.stringify(poses))], { type: 'application/json' }));
+    const bg = await MoveStore.getBg(id); if (bg) add('bg', bg);
     if (mask && mask.data) add('mask', new Blob([mask.data]), { w: mask.w, h: mask.h, step: mask.step });
     const head = enc.encode(JSON.stringify(meta)), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
     return new Blob([enc.encode(MAGIC), len, head].concat(parts), { type: 'application/octet-stream' });
@@ -27,6 +28,7 @@
     c.id = MoveStore.newId(); c.createdAt = Date.now(); c.hasAudio = !!get.media;
     await MoveStore.save(c);
     if (get.media) await MoveStore.saveAudio(c.id, get.media.blob);
+    if (get.bg) await MoveStore.saveBg(c.id, get.bg.blob);
     if (get.poses) await MoveStore.savePose(c.id, JSON.parse(await get.poses.blob.text()));
     if (get.mask) { const p = get.mask.p; await MoveStore.saveMask(c.id, { w: p.w, h: p.h, step: p.step, data: new Uint8Array(await get.mask.blob.arrayBuffer()) }); }
     return c;

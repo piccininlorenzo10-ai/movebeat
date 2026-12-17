@@ -59,7 +59,7 @@
 <link rel="stylesheet" href="ui.css">
 </head>
 <body>
-<canvas id="stage" width="768" height="432"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div>
+<canvas id="stage" width="1280" height="720"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div>
 <div id="flags"></div>
 <div id="meter"><div id="mbar"><div id="mfill"></div></div><div id="mname"></div></div>
 <canvas id="rail" width="900" height="260"></canvas>
@@ -85,7 +85,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
   const vid = $('vid'), stage = $('stage'), sg = stage.getContext('2d');
-  let choreo = null, mask = null, poses = null, fxr = null, moves = [], players = [], room = null, state = 'loading', playT0 = 0, bestSong = null;
+  let bgEl = null, choreo = null, mask = null, poses = null, fxr = null, moves = [], players = [], room = null, state = 'loading', playT0 = 0, bestSong = null;
   const sync = { perf: 0, vt: 0 }; // legame tra orologio del computer e tempo del video
   const SENS = 3, WIN = MoveScore.WIN; // soglia colpo e finestra (secondi) intorno a ogni mossa
 
@@ -95,6 +95,7 @@
     if (!id) throw new Error('Nessuna canzone scelta.');
     choreo = await MoveStore.get(id); if (!choreo) throw new Error('Non trovo questa coreografia.');
     const blob = await MoveStore.getAudio(id); if (!blob) throw new Error('Per questa coreografia manca il video: riaprila nell\'editor e salvala di nuovo con il video.');
+    try { const bb = await MoveStore.getBg(id); if (bb) { const u = URL.createObjectURL(bb); if (/^video/.test(bb.type)) { const v = document.createElement('video'); v.src = u; v.loop = true; v.muted = true; v.playsInline = true; bgEl = v; } else { const im = new Image(); im.src = u; bgEl = im; } } } catch (e) {}
     try { poses = await MoveStore.getPose(id); mask = await MoveStore.getMask(id); } catch (e) {}
     vid.src = URL.createObjectURL(blob); vid.load();
     await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error('Non riesco a leggere il video.')); });
@@ -144,10 +145,15 @@
   function starsInto(el, n, tier) { let h = ''; for (let i = 0; i < 5; i++) h += '<span class="' + (i < n ? 'on' : 'off') + '">&#9733;</span>'; el.innerHTML = h; el.className = 'stars ' + (tier === 'super' ? 'super' : tier === 'mega' ? 'mega' : ''); }
 
   // ---------- colpi e giudizi ----------
+  // ritardo della TV (ms): se la TV mostra il video in ritardo, i colpi arrivano in ritardo; si regola con [ e ]
+  let AV = 0; try { AV = +localStorage.getItem('mb_av') || 0; } catch (e) {}
+  let QHD = true; try { QHD = localStorage.getItem('mb_q') !== 'std'; } catch (e) {}
+  function setQ() { stage.width = QHD ? 1280 : 768; stage.height = QHD ? 720 : 432; fxr = null; }
+  function toast(t) { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);background:#000a;padding:1vh 2vw;border-radius:999px;font-weight:800;z-index:9;font-size:max(14px,2.4vh)'; document.body.appendChild(e); } e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => (e.style.opacity = 0), 1600); }
   function videoTimeAt(perfT) { return sync.vt - (sync.perf - perfT) / 1000 * (vid.playbackRate || 1); }
   function onHit(p, perfT, strength) {
     if (state !== 'play' || p.gone) return;
-    const tp = videoTimeAt(perfT - p.lat);
+    const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
     let best = null, bd = 9;
     for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
     if (!best || bd > WIN) { p.run.penalize(); p.target = p.run.score; return; } // colpo a vuoto: costa punti
@@ -241,7 +247,7 @@
     const opts = (choreo.fx && typeof choreo.fx === 'object') ? choreo.fx : { scene: '0:0', mirror: true, glow: true };
     if (mask) {
       if (!fxr) fxr = MoveFx.create(stage);
-      fxr.draw({ video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR }) });
+      fxr.draw({ bg: bgEl, video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR }) });
     } else {
       const W = stage.width, H = stage.height; sg.save(); if (MIRROR) { sg.translate(W, 0); sg.scale(-1, 1); } sg.drawImage(vid, 0, 0, W, H); sg.restore();
     }
@@ -261,7 +267,7 @@
 
   // ---------- flusso ----------
   async function begin() {
-    if (state !== 'ready') return; state = 'count'; $('ovStart').classList.remove('on');
+    if (state !== 'ready') return; state = 'count'; if (bgEl && bgEl.play) bgEl.play().catch(() => {}); $('ovStart').classList.remove('on');
     const el = $('count'), n = $('countN'); el.classList.add('on');
     for (const k of ['3', '2', '1']) { n.textContent = k; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; await new Promise((r) => setTimeout(r, 900)); }
     n.textContent = 'Via!'; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
@@ -286,19 +292,21 @@
   $('goBtn').addEventListener('click', begin); $('resBtn').addEventListener('click', () => pause(false)); $('quitBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
   $('againBtn').addEventListener('click', () => location.reload()); $('homeBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { if (state === 'ready') begin(); }
+    if (e.key === '[' || e.key === ']') { AV = Math.max(-300, Math.min(500, AV + (e.key === ']' ? 10 : -10))); try { localStorage.setItem('mb_av', AV); } catch (x) {} toast('Ritardo TV: ' + AV + ' ms  ( [ meno · ] più )'); }
+    else if (e.key === 'q' || e.key === 'Q') { QHD = !QHD; try { localStorage.setItem('mb_q', QHD ? 'hd' : 'std'); } catch (x) {} setQ(); toast(QHD ? 'Qualità alta' : 'Qualità normale (più leggera)'); }
+    else if (e.key === 'Enter') { if (state === 'ready') begin(); }
     else if (e.key === 'Escape') { if (state === 'play') pause(true); else if (state === 'pause') pause(false); }
     else if (state === 'play' && (e.key === ' ' || /^[1-8]$/.test(e.key))) { e.preventDefault(); const p = players[e.key === ' ' ? 0 : +e.key - 1]; if (p) onHit(p, performance.now(), 9); }
   });
 
   (async function () {
     try {
-      await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setupPlayers(); requestAnimationFrame(frame);
-      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text;
+      await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setQ(); setupPlayers(); requestAnimationFrame(frame);
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità';
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
-  window.__mbGame = { state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
+  window.__mbGame = { dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
 })();
 </script>
 </body>

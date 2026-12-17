@@ -178,6 +178,7 @@
         <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxGlow" checked> Contorno luminoso</label>
         <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="fxTint"> Ballerino colorato</label>
       </div>
+      <div class="row"><label>Sfondo con immagine o video (facoltativo, tuo)<input type="file" id="bgFile" accept="image/*,video/*"></label><button id="bgDel" style="margin-top:18px">Togli lo sfondo</button><span class="hint" id="bgInfo"></span></div>
       <div id="fxBox" style="max-width:560px"><canvas id="fx" width="560" height="315" style="width:100%;border-radius:14px;background:#12082a"></canvas></div>
       <div class="hint" id="fxInfo">Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.</div>
     </div>
@@ -590,7 +591,15 @@
   { const el = $('fxTheme'); const o = document.createElement('option'); o.value = ''; o.textContent = '(scelta libera)'; el.appendChild(o); for (const t of MoveFx.THEMES) { const q = document.createElement('option'); q.value = t.id; q.textContent = t.name; el.appendChild(q); } }
   $('fxCount').textContent = MoveFx.SCENES.length + ' scenografie tra cui scegliere, più ' + MoveFx.THEMES.length + ' temi pronti. Il ballerino resta com\'è nel video (vestiti veri).';
   function showFx() { $('fxPanel').style.display = S.isVideo ? 'block' : 'none'; $('fxInfo').textContent = S.mask ? 'Anteprima: premi Play per vederla in movimento. Le scelte vengono salvate con la coreografia.' : 'Per vedere gli effetti premi prima "Analizza il corpo nel video": serve a ritagliare il ballerino.'; }
-  function readFx() { S.fx = { scene: $('fxScene').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value, tint: $('fxTint').checked ? 1 : 0 }; }
+  S.bgBlob = null; S.bgEl = null; S.bgDirty = false;
+  function setBg(blob) {
+    S.bgBlob = blob; if (S.bgEl && S.bgEl.pause) S.bgEl.pause(); S.bgEl = null;
+    if (blob) { const u = URL.createObjectURL(blob); if (/^video/.test(blob.type)) { const v = document.createElement('video'); v.src = u; v.loop = true; v.muted = true; v.playsInline = true; v.play().catch(() => {}); S.bgEl = v; } else { const im = new Image(); im.src = u; S.bgEl = im; } S.fx.bg = 1; } else S.fx.bg = 0;
+    $('bgInfo').textContent = blob ? 'Sfondo caricato: lo vedi nell\'anteprima.' : ''; try { drawFx(); } catch (e) {}
+  }
+  $('bgFile').addEventListener('change', (ev) => { const f = ev.target.files[0]; if (f) { S.bgDirty = true; setBg(f); } });
+  $('bgDel').addEventListener('click', () => { S.bgDirty = true; setBg(null); S.bgGone = true; });
+  function readFx() { const bgk = S.fx.bg; S.fx = { bg: bgk, scene: $('fxScene').value, mirror: $('fxMirror').checked, glow: $('fxGlow').checked, dupes: +$('fxDupes').value, tint: $('fxTint').checked ? 1 : 0 }; }
   function writeFx() {
     const f = S.fx; if (!/^\d+:\d+$/.test(f.scene || '')) f.scene = '0:0';
     $('fxScene').value = f.scene; $('fxMirror').checked = !!f.mirror; $('fxGlow').checked = !!f.glow; $('fxDupes').value = f.dupes ? '1' : '0'; $('fxTint').checked = !!f.tint; $('fxTheme').value = '';
@@ -606,7 +615,7 @@
   function drawFx() {
     if (!S.isVideo || $('fxPanel').style.display === 'none') return;
     if (!fxr) fxr = MoveFx.create($('fx'));
-    fxr.draw({ video: S.mask ? au : null, t: au.currentTime, mask: S.mask, pose: poseAt(au.currentTime), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx });
+    fxr.draw({ video: S.mask ? au : null, t: au.currentTime, mask: S.mask, pose: poseAt(au.currentTime), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx, bg: S.bgEl });
   }
 
   // ---------------- copertina per la scelta canzoni ----------------
@@ -618,7 +627,7 @@
       const t = Math.min(v.duration * 0.3, Math.max(0, v.duration - 0.5)); v.currentTime = t; await new Promise((r) => { v.onseeked = r; });
       const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400; const g = cv.getContext('2d');
       const tmp = document.createElement('canvas'); tmp.width = 640; tmp.height = 360;
-      if (S.mask) MoveFx.create(tmp).draw({ video: v, t, mask: S.mask, pose: poseAt(t), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx }); else tmp.getContext('2d').drawImage(v, 0, 0, 640, 360);
+      if (S.mask) MoveFx.create(tmp).draw({ video: v, t, mask: S.mask, pose: poseAt(t), bpm: num('bpm', 100), offset: num('offset', 0), opts: S.fx, bg: S.bgEl }); else tmp.getContext('2d').drawImage(v, 0, 0, 640, 360);
       g.drawImage(tmp, (640 - 360) / 2 + (S.mask ? 0 : 0), 0, 360, 360, 0, 0, 400, 400); // quadrato dal centro
       return cv.toDataURL('image/jpeg', 0.78);
     } catch (e) { return null; } finally { URL.revokeObjectURL(v.src); }
@@ -641,6 +650,7 @@
       await MoveStore.save(c);
       if (S.audioBlob && S.audioDirty) { await MoveStore.saveAudio(c.id, S.audioBlob); S.audioDirty = false; }
       if (S.poses && S.poseDirty) { await MoveStore.savePose(c.id, S.poses); S.poseDirty = false; }
+      if (S.bgDirty) { if (S.bgBlob) await MoveStore.saveBg(c.id, S.bgBlob); else await MoveStore.delBg(c.id); S.bgDirty = false; }
       if (S.mask && S.maskDirty) { await MoveStore.saveMask(c.id, S.mask); S.maskDirty = false; }
       say('Coreografia salvata: "' + c.title + '" (' + c.moves.length + ' mosse, ' + c.moves.filter((m) => m.g).length + " d'oro).", 'ok');
       refreshList();
@@ -654,7 +664,7 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    $('hand').value = c.hand || 'right'; S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI();
+    $('hand').value = c.hand || 'right'; S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

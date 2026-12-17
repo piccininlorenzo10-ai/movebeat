@@ -120,7 +120,12 @@
       }
       pg.putImageData(out, 0, 0); return pc;
     }
-    function put(layer, color, glow, mirror, dx, sc) {
+    function put(layer, color, glow, mirror, dx, sc, extra, m) {
+      if (extra && m) { // ombra e riflesso sul pavimento
+        const sx = mirror ? -sc : sc, fx0 = W / 2 + dx + ((m.box[0] + m.box[2]) / 2 - W / 2) * sx, fy = H + (m.box[3] - H) * sc, rw = Math.max(20, (m.box[2] - m.box[0]) * sc * 0.9);
+        g.save(); g.translate(fx0, fy); g.scale(1, 0.16); const sh = g.createRadialGradient(0, 0, 0, 0, 0, rw); sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.beginPath(); g.arc(0, 0, rw, 0, 7); g.fill(); g.restore();
+        g.save(); g.globalAlpha = 0.2; g.translate(W / 2 + dx, 2 * fy - H); g.scale(sx, -sc); g.translate(-W / 2, -H); g.drawImage(layer, 0, 0); g.restore();
+      }
       g.save(); g.translate(W / 2 + dx, H); g.scale(mirror ? -sc : sc, sc); g.translate(-W / 2, -H);
       if (glow) { g.shadowColor = color; g.shadowBlur = 16; }
       g.drawImage(layer, 0, 0); if (glow) g.drawImage(layer, 0, 0); g.restore();
@@ -128,16 +133,21 @@
     function draw(a) {
       const opts = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, a.opts || {});
       const t = a.t, bpm = a.bpm || 100, per = 60 / bpm, ph = ((((t - (a.offset || 0)) / per) % 1) + 1) % 1, pulse = Math.exp(-ph * 4);
-      scene(g, W, H, opts.scene, t, ph, pulse, bpm);
+      const bgOk = a.bg && (a.bg.naturalWidth || a.bg.videoWidth || a.bg.width), bgw = bgOk ? (a.bg.naturalWidth || a.bg.videoWidth || a.bg.width) : 0, bgh = bgOk ? (a.bg.naturalHeight || a.bg.videoHeight || a.bg.height) : 0;
+      if (bgOk && opts.bg) { // sfondo con immagine o video, adattato allo schermo, con luci a tempo
+        const s = Math.max(W / bgw, H / bgh); g.drawImage(a.bg, (W - bgw * s) / 2, (H - bgh * s) / 2, bgw * s, bgh * s);
+        const sp0 = PC[scenePal(...String(opts.scene).split(':').map(Number))] || PC[0], bi = Math.floor(((t - (a.offset || 0)) / per)), L = bi % 2 ? 0 : 1;
+        g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(L ? W * 0.12 : W * 0.88, -H * 0.1, 0, L ? W * 0.12 : W * 0.88, -H * 0.1, H * 1.1); gr.addColorStop(0, css(sp0[1], 0.1 + 0.28 * pulse)); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+      } else scene(g, W, H, opts.scene, t, ph, pulse, bpm);
       if (!a.video || !a.mask) return;
       vg.drawImage(a.video, 0, 0, W, H);
       const vd = vg.getImageData(0, 0, W, H).data, m = maskAlpha(a.mask, t), sp = PC[scenePal(...String(opts.scene).split(':').map(Number))] || PC[0];
       if (opts.dupes) {
         const c1 = sp[1], c2 = sp[2];
-        put(person(vd, m, c1), css(c1), opts.glow, !opts.mirror, -W * 0.3, 0.74);
-        put(person(vd, m, c2), css(c2), opts.glow, !opts.mirror, W * 0.3, 0.74);
+        put(person(vd, m, c1), css(c1), opts.glow, !opts.mirror, -W * 0.3, 0.74, opts.bg && bgOk, m);
+        put(person(vd, m, c2), css(c2), opts.glow, !opts.mirror, W * 0.3, 0.74, opts.bg && bgOk, m);
       }
-      put(person(vd, m, opts.tint ? sp[1] : null), opts.glow ? (opts.tint ? css(sp[1]) : css(sp[3])) : '#000', opts.glow, opts.mirror, 0, 1);
+      put(person(vd, m, opts.tint ? sp[1] : null), opts.glow ? (opts.tint ? css(sp[1]) : css(sp[3])) : '#000', opts.glow, opts.mirror, 0, 1, opts.bg && bgOk, m);
     }
     return { draw };
   }
