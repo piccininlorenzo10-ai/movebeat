@@ -206,16 +206,24 @@
   function makePictos() {
     for (const m of moves) {
       const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'), P = poseAt(m.t), gold = !!m.g;
-      g.fillStyle = gold ? '#3a2a00' : '#2a0d55'; g.strokeStyle = gold ? '#ffd21f' : '#ff4fa3'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 188, 188, 30); g.fill(); g.stroke();
+      const bgG = g.createLinearGradient(0, 0, 0, 200); if (gold) { bgG.addColorStop(0, '#ffd84d'); bgG.addColorStop(1, '#d98c00'); } else { bgG.addColorStop(0, '#6a2fe0'); bgG.addColorStop(1, '#b0239c'); } g.fillStyle = bgG; g.strokeStyle = gold ? '#fff3b0' : '#ff9bd0'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 188, 188, 30); g.fill(); g.stroke();
       if (P) {
-        const sx = (P[11][0] + P[12][0]) / 2, sy = (P[11][1] + P[12][1]) / 2, hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, L = Math.max(0.05, Math.hypot(sx - hx, sy - hy)), k = 52 / L, cx = 100, cy = 98;
+        const sx = (P[11][0] + P[12][0]) / 2, sy = (P[11][1] + P[12][1]) / 2, hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, L = Math.max(0.05, Math.hypot(sx - hx, sy - hy)), k = 45 / L, cx = 100, cy = 97;
         // il video del gioco è specchiato: la figurina è specchiata come lo schermo
         const X = (q) => cx + (MIRROR ? -1 : 1) * (q[0] - hx) * k * (poses.w / poses.h), Y = (q) => cy + (q[1] - hy) * k;
+        // sagoma piena: busto, arti spessi arrotondati, testa e mani (come i pittogrammi di Just Dance)
         g.lineCap = 'round'; g.lineJoin = 'round';
-        const col = gold ? '#ffe680' : '#ffffff';
-        for (const [a, b] of BONES) { const A = P[a], B = P[b]; if (A[2] < 0.25 || B[2] < 0.25) continue; const HI = handInfo().arms, hand = ((HI === 'right' || HI === 'both') && ((a === 12 && b === 14) || (a === 14 && b === 16))) || ((HI === 'left' || HI === 'both') && ((a === 11 && b === 13) || (a === 13 && b === 15))); g.strokeStyle = hand ? '#3df2ff' : col; g.lineWidth = hand ? 17 : 13; g.beginPath(); g.moveTo(X(A), Y(A)); g.lineTo(X(B), Y(B)); g.stroke(); }
-        const H = P[0]; g.fillStyle = col; g.beginPath(); g.arc(X(H), Y(H) - 2, 17, 0, 7); g.fill();
-        const HI2 = handInfo().arms; for (const wi of (HI2 === 'both' ? [15, 16] : HI2 === 'left' ? [15] : [16])) { const W = P[wi]; if (W[2] > 0.25) { g.fillStyle = '#3df2ff'; g.beginPath(); g.arc(X(W), Y(W), 12, 0, 7); g.fill(); } }
+        const col = gold ? '#3b2300' : '#ffffff', HI = handInfo().arms, vis = (i) => P[i][2] >= 0.25;
+        const limb = (a, b, w, c) => { if (!vis(a) || !vis(b)) return; g.strokeStyle = c || col; g.lineWidth = w; g.beginPath(); g.moveTo(X(P[a]), Y(P[a])); g.lineTo(X(P[b]), Y(P[b])); g.stroke(); };
+        const isHandArm = (s) => HI === 'both' || HI === s;
+        g.shadowColor = gold ? '#fff3b0' : '#1a0840'; g.shadowBlur = 8;
+        limb(23, 25, 24); limb(25, 27, 20); limb(24, 26, 24); limb(26, 28, 20); limb(27, 31, 12); limb(28, 32, 12);
+        if ([11, 12, 24, 23].every(vis)) { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); g.moveTo(X(P[11]), Y(P[11])); g.lineTo(X(P[12]), Y(P[12])); g.lineTo(X(P[24]), Y(P[24])); g.lineTo(X(P[23]), Y(P[23])); g.closePath(); g.fill(); g.stroke(); }
+        g.shadowBlur = 0;
+        const arm = (s, e, w, side) => { const c = isHandArm(side) ? '#3df2ff' : col, wd = isHandArm(side) ? 1.25 : 1; limb(s, e, 22 * wd, c); limb(e, w, 19 * wd, c); };
+        arm(12, 14, 16, 'right'); arm(11, 13, 15, 'left');
+        const H = P[0], nk = [(X(P[11]) + X(P[12])) / 2, (Y(P[11]) + Y(P[12])) / 2]; g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 12; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(X(H), Y(H) + 8); g.stroke(); g.beginPath(); g.arc(X(H), Y(H) - 4, 20, 0, 7); g.fill();
+        for (const [wi, side] of [[16, 'right'], [15, 'left']]) { const W = P[wi]; if (W[2] > 0.25) { g.fillStyle = isHandArm(side) ? '#3df2ff' : col; g.beginPath(); g.arc(X(W), Y(W), isHandArm(side) ? 16 : 11, 0, 7); g.fill(); if (isHandArm(side)) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); } } }
       }
       PIC.push(c);
     }
