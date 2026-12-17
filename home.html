@@ -109,6 +109,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="store.js"></script>
+<script src="sfx.js"></script>
 <script src="score.js"></script>
 <script src="effects.js"></script>
 <script>
@@ -131,10 +132,10 @@
 
   // menu
   const btns = [...document.querySelectorAll('#menu .mbtn')];
-  function selMenu(i) { menuIdx = (i + btns.length) % btns.length; btns.forEach((b, k) => b.classList.toggle('sel', k === menuIdx)); }
+  function selMenu(i) { try { MoveSfx.tick(); } catch (e) {} menuIdx = (i + btns.length) % btns.length; btns.forEach((b, k) => b.classList.toggle('sel', k === menuIdx)); }
   selMenu(0);
   document.body.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-go],[data-href]'); if (!b) return;
+    const b = e.target.closest('[data-go],[data-href]'); if (!b) return; try { MoveSfx.select(); } catch (x) {}
     if (b.dataset.go) go(b.dataset.go); else location.href = b.dataset.href;
   });
   btns.forEach((b, i) => b.addEventListener('mouseenter', () => selMenu(i)));
@@ -165,7 +166,7 @@
     });
     idx = Math.min(idx, Math.max(0, songs.length - 1)); sel(idx, true);
   }
-  function sel(i, instant) {
+  function sel(i, instant) { if (!instant) { try { MoveSfx.tick(); } catch (e) {} }
     if (!songs.length) return; idx = (i + songs.length) % songs.length;
     const cards = [...$('track').children], wrap = $('carWrap'), c = cards[idx]; cards.forEach((e, k) => e.classList.toggle('on', k === idx));
     const tr = $('track'); if (instant) tr.style.transition = 'none';

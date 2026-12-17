@@ -79,6 +79,7 @@
 <script src="effects.js"></script>
 <script src="motion.js"></script>
 <script src="score.js"></script>
+<script src="sfx.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -179,6 +180,7 @@
   function showJudge(p, r) {
     const el = p.el.querySelector('.judge'); let key = r.key, txt = r.key;
     if (r.gold) { key = r.miss ? 'XORO' : 'ORO'; txt = r.miss ? 'X' : 'YEAH!'; }
+    try { MoveSfx.judge(r.key, r.gold, r.miss); } catch (e) {}
     el.className = 'judge j-' + key; el.textContent = txt; void el.offsetWidth; el.classList.add('go');
   }
   function gold() { const e = $('goldflash'); e.style.opacity = 1; setTimeout(() => (e.style.opacity = 0), 350); }
@@ -263,7 +265,7 @@
     if (state === 'play' || state === 'pause') {
       const vt = vid.currentTime; drawRail(vt); closeWindows(vt);
       $('progf').style.width = (100 * vt / Math.max(1, vid.duration || choreo.duration)) + '%';
-      for (const p of players) { p.shown += (p.run.score - p.shown) * 0.2; if (Math.abs(p.run.score - p.shown) < 1) p.shown = p.run.score; if (p.el) { p.el.querySelector('.sc').textContent = Math.round(p.shown).toLocaleString('it-IT'); const st = p.run.stars(); if (st.n !== p.lastN) { p.lastN = st.n; starsInto(p.el.querySelector('.stars'), st.stars, st.tier); } } }
+      for (const p of players) { p.shown += (p.run.score - p.shown) * 0.2; if (Math.abs(p.run.score - p.shown) < 1) p.shown = p.run.score; if (p.el) { p.el.querySelector('.sc').textContent = Math.round(p.shown).toLocaleString('it-IT'); const st = p.run.stars(); if (st.n !== p.lastN) { if (p.lastN !== undefined && st.n > p.lastN) MoveSfx.star(st.n); p.lastN = st.n; starsInto(p.el.querySelector('.stars'), st.stars, st.tier); } } }
       updateMeter();
     } else if (state === 'ready' || state === 'count') drawRail(0);
   }
@@ -272,8 +274,8 @@
   async function begin() {
     if (state !== 'ready') return; state = 'count'; if (bgEl && bgEl.play) bgEl.play().catch(() => {}); $('ovStart').classList.remove('on');
     const el = $('count'), n = $('countN'); el.classList.add('on');
-    for (const k of ['3', '2', '1']) { n.textContent = k; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; await new Promise((r) => setTimeout(r, 900)); }
-    n.textContent = 'Via!'; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+    for (const k of ['3', '2', '1']) { n.textContent = k; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; MoveSfx.count(); await new Promise((r) => setTimeout(r, 900)); }
+    MoveSfx.go(); n.textContent = 'Via!'; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
     vid.currentTime = 0; vid.muted = false; try { await vid.play(); } catch (e) { vid.muted = true; await vid.play(); }
     state = 'play'; playT0 = performance.now(); setTimeout(() => el.classList.remove('on'), 700);
   }
@@ -289,13 +291,15 @@
     $('podium').classList.toggle('many', rank.length > 4);
     $('podium').innerHTML = rank.map((p, i) => { const st = p.run.stars(); const sh = (() => { let h = ''; for (let k = 0; k < 5; k++) h += '<span class="' + (k < st.stars ? 'on' : 'off') + '">&#9733;</span>'; return h; })();
       return '<div class="pod' + (i === 0 ? ' first' : '') + '" style="--c:' + esc(p.color) + ';animation-delay:' + (i * 0.15) + 's"><div class="rk">' + (i + 1) + '&deg;</div><div class="avatar" style="--c:' + esc(p.color) + '">' + esc((p.name[0] || '?').toUpperCase()) + '</div><b>' + esc(p.name) + '</b>' + (p.gone ? '<div class="lv">scollegato</div>' : '') + '<div class="pt">' + p.run.score.toLocaleString('it-IT') + '</div><div class="stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : '') + '">' + sh + '</div><div class="lv">' + esc(st.label) + '</div></div>'; }).join('');
-    $('ovEnd').classList.add('on');
+    $('ovEnd').classList.add('on'); try { MoveSfx.fanfare(top.run.stars().tier); if (record) setTimeout(() => MoveSfx.record(), 1400); } catch (e) {}
   }
   function pause(on) { if (on && state === 'play') { vid.pause(); state = 'pause'; $('ovPause').classList.add('on'); } else if (!on && state === 'pause') { vid.play(); state = 'play'; $('ovPause').classList.remove('on'); } }
   $('goBtn').addEventListener('click', begin); $('resBtn').addEventListener('click', () => pause(false)); $('quitBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
   $('againBtn').addEventListener('click', () => location.reload()); $('homeBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
   document.addEventListener('keydown', (e) => {
     if (e.key === '[' || e.key === ']') { AV = Math.max(-300, Math.min(500, AV + (e.key === ']' ? 10 : -10))); try { localStorage.setItem('mb_av', AV); } catch (x) {} toast('Ritardo TV: ' + AV + ' ms  ( [ meno · ] più )'); }
+    else if (e.key === 'm' || e.key === 'M') toast(MoveSfx.toggleMute() ? 'Suoni spenti' : 'Suoni accesi');
+    else if (e.key === '-' || e.key === '+') toast('Volume ' + Math.round(MoveSfx.setVol((+localStorage.getItem('mb_vol') || 0.7) + (e.key === '+' ? 0.1 : -0.1)) * 100) + '%');
     else if (e.key === 'q' || e.key === 'Q') { QHD = !QHD; try { localStorage.setItem('mb_q', QHD ? 'hd' : 'std'); } catch (x) {} setQ(); toast(QHD ? 'Qualità alta' : 'Qualità normale (più leggera)'); }
     else if (e.key === 'Enter') { if (state === 'ready') begin(); }
     else if (e.key === 'Escape') { if (state === 'play') pause(true); else if (state === 'pause') pause(false); }
@@ -305,7 +309,7 @@
   (async function () {
     try {
       await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setQ(); setupPlayers(); requestAnimationFrame(frame);
-      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità';
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità · M = muto · + - = volume';
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
