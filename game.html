@@ -151,7 +151,7 @@
   let QHD = true; try { QHD = localStorage.getItem('mb_q') !== 'std'; } catch (e) {}
   function setQ() { stage.width = QHD ? 1280 : 768; stage.height = QHD ? 720 : 432; fxr = null; }
   function toast(t) { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);background:#000a;padding:1vh 2vw;border-radius:999px;font-weight:800;z-index:9;font-size:max(14px,2.4vh)'; document.body.appendChild(e); } e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => (e.style.opacity = 0), 1600); }
-  function videoTimeAt(perfT) { return sync.vt - (sync.perf - perfT) / 1000 * (vid.playbackRate || 1); }
+  function videoTimeAt(perfT) { return vid.currentTime - (performance.now() - perfT) / 1000 * (vid.playbackRate || 1); } // letto al momento del colpo, non all'ultimo fotogramma
   function onHit(p, perfT, strength) {
     if (state !== 'play' || p.gone) return;
     const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
