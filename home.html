@@ -56,7 +56,7 @@
   .stars.super .on { color:#46e6ff; text-shadow:0 0 12px #00c8ff; } .stars.mega .on { color:#e060ff; text-shadow:0 0 14px #ff4fd8; }
   .play { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(3.2vw,4vh); color:#fff; padding:1.6vh 3vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; white-space:nowrap; }
   .play:active { transform:translateY(.4vh); }
-  #empty { margin:auto; text-align:center; max-width:640px; display:none; }
+  #empty { position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); width:min(640px,90vw); text-align:center; display:none; }
   #empty h3 { font-size:min(4vw,5vh); font-style:italic; text-transform:uppercase; margin:0 0 1vh; } #empty p { color:var(--muted); font-size:min(2vw,2.6vh); }
 
   /* punteggi */
@@ -103,7 +103,7 @@
   <div class="top"><button class="back" data-go="home">&larr; Indietro</button><h2>Come si fanno i punti</h2><div class="wordmark">Move<b>Beat</b></div></div>
   <div class="sheet">
     <div><h4>Stelle</h4><table id="tStars"></table><p style="color:var(--muted);margin:1.4vh 0 0">Il massimo di ogni canzone è sempre</p><div class="big13">13.333</div></div>
-    <div><h4>Giudizi</h4><table id="tJudge"></table><p style="color:var(--muted);margin:1.4vh 0 0">I punti di ogni mossa dipendono da quanto sei preciso. Le mosse d'oro valgono da 3 a 5 mosse normali; se le sbagli compare la X d'oro.</p></div>
+    <div><h4>Giudizi</h4><table id="tJudge"></table><p style="color:var(--muted);margin:1.4vh 0 0">Agitare il telefono a vuoto o troppo spesso toglie punti: conta il colpo giusto, a tempo. I punti di ogni mossa dipendono da quanto sei preciso. Le mosse d'oro valgono da 3 a 5 mosse normali; se le sbagli compare la X d'oro.</p></div>
   </div>
 </section>
 <div class="toast" id="toast"></div>

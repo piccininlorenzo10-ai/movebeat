@@ -156,12 +156,14 @@
     const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
     let best = null, bd = 9;
     for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
-    if (!best || bd > WIN) { p.run.penalize(); p.target = p.run.score; return; } // colpo a vuoto: costa punti
-    if (best.fin && best.fin[p.id]) { p.run.penalize(); p.target = p.run.score; return; }
+    // colpo a vuoto: i primi 2 ogni 3 secondi sono gratis (chi balla muove il telefono anche tra una mossa e l'altra), poi costano punti
+    const stray = () => { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); if (L.length > 2) { p.run.penalize(); p.target = p.run.score; } };
+    if (!best || bd > WIN) { stray(); return; }
+    if (best.fin && best.fin[p.id]) { stray(); return; }
     const ts = MoveScore.timing(bd), k = Math.max(0, Math.min(1, strength / (SENS * 3)));
     let acc = ts * (0.7 + 0.3 * k); if (best.g && k < 0.5) acc *= 0.7;
     const slot = best.slots || (best.slots = {});
-    if (p.id in slot) p.run.penalize(); // secondo colpo sulla stessa mossa: costa, vale solo il migliore
+    if (p.id in slot) stray(); // secondo colpo sulla stessa mossa: vale solo il migliore
     if (!(p.id in slot) || acc > slot[p.id].acc) slot[p.id] = { acc };
     if (acc >= 85) finalize(p, best);
   }
@@ -171,6 +173,7 @@
     if (!acc && m.chain && p.eh) { let mx = 0; for (const h of p.eh) if (Math.abs(h[0] - m.t) <= 0.12 && h[1] > mx) mx = h[1]; if (mx >= SENS * 0.9) acc = 40; } // energia senza colpo netto: "BENE" basso
     const r = p.run.add(m.i, acc);
     showJudge(p, r); p.target = p.run.score;
+    if (room && room.buzz && (r.gold ? !r.miss : (r.key === 'PERFETTO' || r.key === 'SUPER'))) { try { room.buzz(p.id, r.gold ? 90 : 35); } catch (e) {} } // il telefono vibra sui colpi riusciti
     if (m.g && !r.miss) gold();
   }
   function showJudge(p, r) {
