@@ -2,9 +2,9 @@
 const MoveJudge = (() => {
   const STYLES = [
     { id: 'neon', name: 'Neon', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
-    { id: 'retro', name: 'Retro', has: ['x', 'ok', 'good', 'super', 'perfect'] },
-    { id: 'cristalli', name: 'Cristalli', has: ['x', 'ok', 'good', 'super', 'perfect'] },
-    { id: 'sagome', name: 'Sagome', has: ['x', 'ok', 'good', 'super', 'perfect'] },
+    { id: 'retro', name: 'Retro', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'cristalli', name: 'Cristalli', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'sagome', name: 'Sagome', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'primavera', name: 'Primavera', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'estate', name: 'Estate', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'pasqua', name: 'Pasqua', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
