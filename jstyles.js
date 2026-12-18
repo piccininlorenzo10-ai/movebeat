@@ -10,6 +10,15 @@ const MoveJudge = (() => {
     { id: 'pasqua', name: 'Pasqua', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'halloween', name: 'Halloween', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'inverno', name: 'Inverno', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-neon', name: 'Neon 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-retro', name: 'Retro 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-cristalli', name: 'Cristalli 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-sagome', name: 'Sagome 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-primavera', name: 'Primavera 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-estate', name: 'Estate 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-pasqua', name: 'Pasqua 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-halloween', name: 'Halloween 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
+    { id: 'n-inverno', name: 'Inverno 2', has: ['x', 'ok', 'good', 'super', 'perfect', 'yeah'] },
     { id: 'testo', name: 'Solo scritte', has: [] },
   ];
   const MAP = { X: 'x', OK: 'ok', BENE: 'good', SUPER: 'super', PERFETTO: 'perfect', ORO: 'yeah', XORO: 'x' };
