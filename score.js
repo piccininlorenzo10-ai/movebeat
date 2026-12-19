@@ -39,12 +39,30 @@
     const base = baseValue(moves); let total = 0, pen = 0; const log = [];
     return {
       base, get score() { return Math.max(0, Math.min(MAX, Math.round(total - pen))); },
-      penalize() { pen += PEN * base; },
+      penalize(mult) { pen += PEN * Math.max(base, MAX / 28) * (mult || 1); }, // nei balli fitti il valore di una mossa e' piccolo: la penale non scende sotto quella di un ballo da 28 mosse
       add(i, acc) { const r = points(base, !!moves[i].g, acc); total += r.pts; log.push(Object.assign({ i }, r)); return r; },
       stars() { return starsFor(this.score); }, log,
     };
   }
-  function difficulty(moves, duration) { const per = moves.length / Math.max(10, duration) * 60; return per < 30 ? 1 : per < 45 ? 2 : per < 60 ? 3 : per < 80 ? 4 : 5; }
-  const api = { WIN, PEN, timing, MAX, STAR_AT, SUPERSTAR, MEGASTAR, judge, starsFor, baseValue, points, createRun, difficulty, BANDS };
+  // difficolta' proposta (1 Facile, 2 Medio, 3 Difficile, 4 Estremo): quante mosse al secondo, quante sono attaccate e,
+  // se ci sono le pose, quanto si muove il ballerino (velocita' media di mani e piedi in altezze del corpo al secondo)
+  const LEVELS = ['', 'Facile', 'Medio', 'Difficile', 'Estremo'];
+  function energyOf(poses) {
+    if (!poses || !poses.frames || poses.frames.length < 4) return null;
+    const F = poses.frames, asp = (poses.w || 16) / (poses.h || 9); let sum = 0, n = 0;
+    for (let i = 1; i < F.length; i++) { const dt = F[i].t - F[i - 1].t; if (dt <= 0 || dt > 0.3 || !F[i].p || !F[i - 1].p) continue;
+      for (const j of [15, 16, 27, 28]) { const a = F[i].p[j], b = F[i - 1].p[j]; if (!a || !b || a[2] < 0.3 || b[2] < 0.3) continue; sum += Math.hypot((a[0] - b[0]) * asp, a[1] - b[1]) / dt; n++; } }
+    return n ? sum / n : null;
+  }
+  function difficultyInfo(moves, duration, poses) {
+    const d = Math.max(10, duration || 10), per = moves.length / d, srt = moves.map((m) => m.t).sort((a, b) => a - b); let fast = 0;
+    for (let i = 1; i < srt.length; i++) if (srt[i] - srt[i - 1] < 0.4) fast++;
+    const fr = moves.length > 1 ? fast / (moves.length - 1) : 0, en = energyOf(poses);
+    const score = per * 1.0 + fr * 1.2 + (en == null ? 0 : Math.min(2.5, en) * 0.9);
+    const level = score < 1.1 ? 1 : score < 1.9 ? 2 : score < 2.9 ? 3 : 4;
+    return { level, name: LEVELS[level], score: Math.round(score * 100) / 100, perMin: Math.round(per * 60), energy: en };
+  }
+  function difficulty(moves, duration, poses) { return difficultyInfo(moves, duration, poses).level; }
+  const api = { WIN, PEN, timing, MAX, STAR_AT, SUPERSTAR, MEGASTAR, judge, starsFor, baseValue, points, createRun, difficulty, difficultyInfo, LEVELS, BANDS };
   if (typeof module !== 'undefined') module.exports = api; else root.MoveScore = api;
 })(typeof window !== 'undefined' ? window : this);

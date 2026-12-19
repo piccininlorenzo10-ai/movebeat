@@ -160,6 +160,10 @@
   function onHit(p, perfT, strength) {
     if (state !== 'play' || p.gone) return;
     const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
+    // anti-scossone: se in 1 secondo arrivano molti piu' colpi delle mosse previste in quel punto, i colpi in piu' sono scossoni a caso: nessun punto e penale doppia
+    const rec = (p.recent = (p.recent || []).filter((x) => x > tp - 1)); rec.push(tp);
+    let nearby = 0; for (const mm of moves) if (Math.abs(mm.t - tp) <= 0.5) nearby++;
+    if (rec.length > nearby * 1.5 + 2) { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); p.run.penalize(2); p.target = p.run.score; return; }
     let best = null, bd = 9;
     for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
     // colpo a vuoto: i primi 2 ogni 3 secondi sono gratis (chi balla muove il telefono anche tra una mossa e l'altra), poi costano punti

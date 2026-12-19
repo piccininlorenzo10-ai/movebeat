@@ -112,7 +112,7 @@
   let SONG_ID = params.get('song'); try { SONG_ID = SONG_ID || sessionStorage.getItem('mb_song'); } catch (e) {}
   (async function () {
     let id = SONG_ID;
-    if (!id) return; try { const c = await MoveStore.get(id); if (c) $('song').innerHTML = '<small>Si balla</small>' + esc(c.title) + (c.artist ? '<small>' + esc(c.artist) + '</small>' : ''); window.__song = c; } catch (e) {}
+    if (!id) return; try { const c = await MoveStore.get(id); if (c) { const lv = c.level || c.levelAuto || 0; $('song').innerHTML = '<small>Si balla</small>' + esc(c.title) + (c.artist ? '<small>' + esc(c.artist) + '</small>' : '') + (lv ? '<small>' + '&#128293;'.repeat(lv) + ' ' + ['', 'Facile', 'Medio', 'Difficile', 'Estremo'][lv] + '</small>' : ''); } window.__song = c; } catch (e) {}
   })();
 
   // ---- giocatori

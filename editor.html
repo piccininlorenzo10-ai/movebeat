@@ -151,6 +151,13 @@
       Fai partire la canzone e premi <kbd>Spazio</kbd> a ogni mossa, <kbd>G</kbd> per le mosse d'oro (di solito da 1 a 3 per balletto). Clicca una mossa per selezionarla:
       <kbd>&larr;</kbd><kbd>&rarr;</kbd> la spostano di 10 ms (con <kbd>Maiusc</kbd> di 50 ms), <kbd>O</kbd> la cambia in oro, <kbd>Canc</kbd> la toglie. Clicca altrove nella forma d'onda per spostarti. <kbd>P</kbd> = play/pausa.
     </div>
+
+    <div class="row">
+      <label>Difficolta' del ballo
+        <select id="level"><option value="0">Automatica</option><option value="1">Facile</option><option value="2">Medio</option><option value="3">Difficile</option><option value="4">Estremo</option></select>
+      </label>
+      <span class="count"><span class="n" id="lvInfo"></span></span>
+    </div>
     <div class="row">
       <label>Aggancia alle mosse a
         <select id="snapDiv"><option value="1">ogni battito</option><option value="2" selected>mezzo battito</option><option value="4">un quarto di battito</option></select>
@@ -214,6 +221,7 @@
   </aside>
 </div>
 
+<script src="score.js"></script>
 <script src="store.js"></script>
 <script src="backup.js"></script>
 <script src="beats.js"></script>
@@ -332,7 +340,9 @@
 
   // ---------------- mosse ----------------
   function sortMoves() { S.moves.sort((a, b) => a.t - b.t); }
+  function lvUpdate() { if (!$('lvInfo')) return; const d = MoveScore.difficultyInfo(S.moves, S.duration, S.poses), man = +$('level').value; $('lvInfo').textContent = 'Proposta: ' + d.name + ' (' + d.perMin + ' mosse al minuto)' + (man ? ' - scelta tua: ' + MoveScore.LEVELS[man] : ''); }
   function counts() {
+    lvUpdate();
     const g = S.moves.filter((m) => m.g).length;
     const n = S.moves.length - g; $('nN').textContent = n + (n === 1 ? ' mossa' : ' mosse'); $('nG').textContent = g + " d'oro";
   }
@@ -686,7 +696,7 @@
       id: S.id || MoveStore.newId(),
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
-      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value,
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value, level: +$('level').value || 0, levelAuto: MoveScore.difficulty(S.moves, S.duration, S.poses),
       hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
@@ -755,6 +765,7 @@
     icUpdate(); if (S.id) { try { await MoveStore.saveIcons(S.id, S.icons); } catch (e) {} }
     say(ok + ' icone caricate' + (skip.length ? ' (non capisco il numero o il file di: ' + skip.join(', ') + ')' : '') + (S.id ? '.' : '. Ricorda di salvare la coreografia.'), skip.length && !ok ? 'err' : 'ok');
   }
+  $('level').addEventListener('change', lvUpdate);
   $('icExp').addEventListener('click', exportForAI);
   $('icUp').addEventListener('click', () => $('icFile').click());
   $('icFile').addEventListener('change', (ev) => { const fl = [...ev.target.files]; ev.target.value = ''; if (fl.length) loadIcons(fl); });
@@ -767,7 +778,7 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false; S.icons = (await MoveStore.getIcons(c.id)) || {}; icUpdate();
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    $('hand').value = c.hand || 'right'; S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
+    $('hand').value = c.hand || 'right'; $('level').value = String(c.level || 0); lvUpdate(); S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

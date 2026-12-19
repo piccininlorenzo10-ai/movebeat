@@ -179,11 +179,11 @@
     const cards = [...$('track').children], wrap = $('carWrap'), c = cards[idx]; cards.forEach((e, k) => e.classList.toggle('on', k === idx));
     const tr = $('track'); if (instant) tr.style.transition = 'none';
     tr.style.transform = 'translate(' + (wrap.clientWidth / 2 - (c.offsetLeft + c.offsetWidth / 2)) + 'px,-50%)'; if (instant) { void tr.offsetWidth; tr.style.transition = ''; }
-    const s = songs[idx], b = best()[s.id], per = s.moves.length / Math.max(10, s.duration) * 60, df = MoveScore.difficulty(s.moves, s.duration), gold = s.moves.filter((m) => m.g).length;
+    const s = songs[idx], b = best()[s.id], per = s.moves.length / Math.max(10, s.duration) * 60, df = s.level || s.levelAuto || MoveScore.difficulty(s.moves, s.duration), gold = s.moves.filter((m) => m.g).length;
     $('iTitle').textContent = s.title; $('iArtist').textContent = s.artist || '';
-    let dots = ''; for (let k = 1; k <= 5; k++) dots += '<span class="' + (k <= df ? '' : 'off') + '">&#9679;</span>';
+    let dots = ''; for (let k = 1; k <= 4; k++) dots += '<span class="' + (k <= df ? '' : 'off') + '">&#128293;</span>';
     const mm = Math.floor(s.duration / 60), ss = String(Math.round(s.duration % 60)).padStart(2, '0');
-    $('iChips').innerHTML = '<span class="chip"><i>BPM</i>' + Math.round(s.bpm) + '</span><span class="chip"><i>Mosse</i>' + s.moves.length + '</span><span class="chip gold"><i>Oro</i>' + gold + '</span><span class="chip"><i>Durata</i>' + mm + ':' + ss + '</span><span class="chip"><i>Difficolta\'</i><span class="dots">' + dots + '</span></span>';
+    $('iChips').innerHTML = '<span class="chip"><i>BPM</i>' + Math.round(s.bpm) + '</span><span class="chip"><i>Mosse</i>' + s.moves.length + '</span><span class="chip gold"><i>Oro</i>' + gold + '</span><span class="chip"><i>Durata</i>' + mm + ':' + ss + '</span><span class="chip"><i>Difficolta\'</i><span class="dots">' + dots + '</span> ' + MoveScore.LEVELS[df] + '</span>';
     if (b) { const st = MoveScore.starsFor(b.score); $('iBest').textContent = fmt(b.score); $('iStars').className = 'stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : ''); $('iStars').innerHTML = stars(st.stars); }
     else { $('iBest').textContent = '–'; $('iStars').innerHTML = stars(0); $('iStars').className = 'stars'; }
   }
