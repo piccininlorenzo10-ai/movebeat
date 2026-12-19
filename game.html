@@ -41,7 +41,7 @@
   .mstar.sup.on { color:#46e6ff; text-shadow:0 0 1.6vh #00c8ff; } .mstar.meg.on { color:#e060ff; text-shadow:0 0 1.6vh #ff4fd8; }
   #mname { margin-top:1.2vh; font-size:min(1.3vw,2vh); font-weight:800; color:var(--muted); text-align:center; text-transform:uppercase; max-width:9vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* pittogrammi */
-  #rail { position:fixed; right:2vw; bottom:3vh; width:min(45vw,80vh); height:min(12.86vw,22.9vh); pointer-events:none; }
+  #rail { position:fixed; right:2vw; bottom:3vh; width:min(50vw,88vh); height:min(17.2vw,30.3vh); pointer-events:none; }
   #prog { position:fixed; left:0; right:0; bottom:0; height:.8vh; background:#ffffff1a; } #progf { height:100%; width:0; background:linear-gradient(90deg,var(--pink),var(--gold)); }
   #title { position:fixed; left:2vw; bottom:3vh; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(1.9vw,3vh); text-shadow:0 .4vh 0 #000a; } #title small { display:block; font-size:.62em; font-weight:600; color:var(--muted); font-style:normal; }
   /* schermate sopra */
@@ -65,7 +65,7 @@
 <canvas id="stage" width="1280" height="720"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div>
 <div id="flags"></div>
 <div id="meter"><div id="mbar"></div></div>
-<canvas id="rail" width="840" height="240"></canvas>
+<canvas id="rail" width="900" height="310"></canvas>
 <div id="title"></div><div id="prog"><div id="progf"></div></div>
 <div id="count"><span id="countN">3</span></div>
 <div id="keys"></div>
@@ -212,49 +212,57 @@
   const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
   const NEON = ['#3fd8ff', '#ff4fb0', '#ffd23a', '#ff8a2a', '#5cf04a', '#a45cff'];
   function mixc(c, t, a) { const p = (s) => [1, 3, 5].map((i) => parseInt(s.substr(i, 2), 16)), A = p(c), B = p(t); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * a).toString(16).padStart(2, '0')).join(''); }
+  function smoothPose(t) { const A = poseAt(t - 0.04), B = poseAt(t), C = poseAt(t + 0.04); if (!B) return null; return B.map((q, j) => { const L = [A, B, C].filter((p) => p && p[j][2] >= 0.2); return L.length ? [L.reduce((s, p) => s + p[j][0], 0) / L.length, L.reduce((s, p) => s + p[j][1], 0) / L.length, q[2]] : q; }); }
   function makePictos() {
     for (const m of moves) {
-      const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'), P = poseAt(m.t), gold = !!m.g;
+      const c = document.createElement('canvas'); c.width = c.height = 280; const g = c.getContext('2d'), P = smoothPose(m.t), gold = !!m.g;
       const base = gold ? '#ffd21f' : NEON[m.i % NEON.length], edge = mixc(base, '#ffffff', gold ? 0.8 : 0.7);
       if (P) {
-        const hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, asp = poses.w / poses.h, sgn = MIRROR ? -1 : 1;
+        const hx = (P[23][0] + P[24][0]) / 2, hy = (P[23][1] + P[24][1]) / 2, asp = poses.w / poses.h, sgn = MIRROR ? -1 : 1, TH = 0.15;
+        const JS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
         // la figurina riempie il riquadro: scala e centro dal rettangolo che contiene il corpo
-        let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const j of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]) { if (P[j][2] < 0.25) continue; const xv = sgn * (P[j][0] - hx) * asp, yv = P[j][1] - hy; x0 = Math.min(x0, xv); x1 = Math.max(x1, xv); y0 = Math.min(y0, yv); y1 = Math.max(y1, yv); }
-        if (x1 < x0) { x0 = -0.2; x1 = 0.2; y0 = -0.4; y1 = 0.5; } const padH = 0.08, bh = Math.max(0.3, y1 - y0 + padH), bw = Math.max(0.25, x1 - x0 + 0.06), k = Math.min(178 / bh, 190 / bw), cx = 120 - ((x0 + x1) / 2) * k, cy = 126 - ((y0 - padH / 2 + y1) / 2) * k;
-        const mapX = (q) => cx + sgn * (q[0] - hx) * k * asp, mapY = (q) => cy + (q[1] - hy) * k;
-        const X = (q) => mapX(q), Y = (q) => mapY(q), vis = (i) => P[i][2] >= 0.25, HI = handInfo().arms, isHandArm = (s) => HI === 'both' || HI === s;
+        let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const j of JS) { if (P[j][2] < TH) continue; const xv = sgn * (P[j][0] - hx) * asp, yv = P[j][1] - hy; x0 = Math.min(x0, xv); x1 = Math.max(x1, xv); y0 = Math.min(y0, yv); y1 = Math.max(y1, yv); }
+        if (x1 < x0) { x0 = -0.2; x1 = 0.2; y0 = -0.4; y1 = 0.5; } const padH = 0.1, bh = Math.max(0.3, y1 - y0 + padH), bw = Math.max(0.25, x1 - x0 + 0.08), k = Math.min(215 / bh, 235 / bw), cx = 140 - ((x0 + x1) / 2) * k, cy = 146 - ((y0 - padH / 2 + y1) / 2) * k;
+        const X = (q) => cx + sgn * (q[0] - hx) * k * asp, Y = (q) => cy + (q[1] - hy) * k, HI = handInfo().arms, isHandArm = (s) => HI === 'both' || HI === s;
         g.lineCap = 'round'; g.lineJoin = 'round';
-        const body = (pass) => { // pass 0: luce bianca attorno, pass 1: colore pieno
-          const add = pass === 0 ? 10 : 0, col = pass === 0 ? edge : base;
+        const DK = '#120a30', armCol = mixc(base, '#ffffff', 0.3);
+        // omino ben leggibile: ogni parte ha un contorno scuro, cosi' braccia e gambe si separano dal busto
+        const body = (PP, pass, alpha) => {
+          const vis = (i) => PP[i][2] >= TH, add = pass === 0 ? 9 : 0; g.globalAlpha = alpha;
           if (pass === 0) { g.shadowColor = base; g.shadowBlur = gold ? 26 : 18; } else g.shadowBlur = 0;
-          const limb = (a, b, w) => { if (!vis(a) || !vis(b)) return; g.strokeStyle = col; g.lineWidth = w * 1.3 + add; g.beginPath(); g.moveTo(X(P[a]), Y(P[a])); g.lineTo(X(P[b]), Y(P[b])); g.stroke(); };
-          limb(23, 25, 24); limb(25, 27, 21); limb(24, 26, 24); limb(26, 28, 21); limb(27, 31, 12); limb(28, 32, 12);
-          if ([11, 12, 24, 23].every(vis)) { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 27 + add; g.beginPath(); g.moveTo(X(P[11]), Y(P[11])); g.lineTo(X(P[12]), Y(P[12])); g.lineTo(X(P[24]), Y(P[24])); g.lineTo(X(P[23]), Y(P[23])); g.closePath(); g.fill(); g.stroke(); }
-          limb(12, 14, 19); limb(14, 16, 17); limb(11, 13, 19); limb(13, 15, 17);
-          const H = P[0], nk = [(X(P[11]) + X(P[12])) / 2, (Y(P[11]) + Y(P[12])) / 2]; g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 15 + add; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(X(H), Y(H) + 8); g.stroke(); g.beginPath(); g.arc(X(H), Y(H) - 4, 24 + add / 2, 0, 7); g.fill();
+          const seg = (a, b, w, col) => { if (!vis(a) || !vis(b)) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X(PP[a]), Y(PP[a])); g.lineTo(X(PP[b]), Y(PP[b])); g.stroke(); };
+          const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+          const part = (fn) => { if (pass === 0) fn(edge, add); else { fn(DK, 7); fn(null, 0); } };
+          const legs = [[23, 25, 22], [25, 27, 19], [24, 26, 22], [26, 28, 19], [27, 31, 11], [28, 32, 11]];
+          const torso = () => [11, 12, 24, 23].every(vis);
+          const Hd = PP[0], nk = [(X(PP[11]) + X(PP[12])) / 2, (Y(PP[11]) + Y(PP[12])) / 2];
+          const col = (c) => (c || base);
+          // gambe
+          if (pass === 0) legs.forEach(([a, b, w]) => seg(a, b, w + add, edge)); else { legs.forEach(([a, b, w]) => seg(a, b, w + 6, DK)); legs.forEach(([a, b, w]) => seg(a, b, w, base)); }
+          // busto
+          const tor = (c, ex) => { if (!torso()) return; g.fillStyle = c; g.strokeStyle = c; g.lineWidth = 22 + ex; g.beginPath(); g.moveTo(X(PP[11]), Y(PP[11])); g.lineTo(X(PP[12]), Y(PP[12])); g.lineTo(X(PP[24]), Y(PP[24])); g.lineTo(X(PP[23]), Y(PP[23])); g.closePath(); g.fill(); g.stroke(); };
+          if (pass === 0) tor(edge, add); else { tor(DK, 6); tor(base, 0); }
+          // collo e testa
+          const headF = (c, ex) => { if (PP[0][2] < TH) return; g.strokeStyle = c; g.lineWidth = 12 + ex; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(X(Hd), Y(Hd) + 8); g.stroke(); dot(X(Hd), Y(Hd) - 2, 22 + ex / 2, c); };
+          if (pass === 0) headF(edge, add); else { headF(DK, 6); headF(base, 0); }
+          // braccia (piu' chiare, sopra il busto)
+          const arms = [[12, 14, 16], [14, 16, 14], [11, 13, 16], [13, 15, 14]];
+          if (pass === 0) { arms.forEach(([a, b, w]) => seg(a, b, w + add, edge)); }
+          else { arms.forEach(([a, b, w]) => seg(a, b, w + 6, DK)); arms.forEach(([a, b, w]) => seg(a, b, w, armCol)); }
+          for (const w of [15, 16]) if (vis(w)) { if (pass === 0) dot(X(PP[w]), Y(PP[w]), 11 + add / 2, edge); else { dot(X(PP[w]), Y(PP[w]), 14, DK); dot(X(PP[w]), Y(PP[w]), 10.5, armCol); } }
         };
-        body(0); g.shadowBlur = 0; body(1);
+        g.globalAlpha = 1; body(P, 0, 1); g.shadowBlur = 0; body(P, 1, 1); g.globalAlpha = 1;
         // mano dei comandi: cerchio chiaro (il guanto)
-        for (const [wi, side] of [[16, 'right'], [15, 'left']]) { const W = P[wi]; if (W[2] > 0.25 && isHandArm(side)) { g.shadowColor = '#fff'; g.shadowBlur = 12; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(W), Y(W), 13, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = base; g.lineWidth = 4; g.stroke(); } }
-        // segni di movimento: freccia curva e lineette dove si muove di piu'
-        const A = poseAt(m.t - 0.14), B = poseAt(m.t + 0.14);
-        if (A && B) {
-          let best = null, bd = 0; for (const j of [15, 16, 27, 28]) { if (!vis(j) || A[j][2] < 0.25 || B[j][2] < 0.25) continue; const dx = X(B[j]) - X(A[j]), dy = Y(B[j]) - Y(A[j]), d = Math.hypot(dx, dy); if (d > bd) { bd = d; best = [j, dx / d, dy / d]; } }
-          if (best && bd > 12) {
-            const [j, ux, uy] = best, px = X(P[j]), py = Y(P[j]), nx = -uy, ny = ux, s0 = [px - ux * 4 + nx * 18, py - uy * 4 + ny * 18], e0 = [px + ux * 30 + nx * 22, py + uy * 30 + ny * 22], cp = [px + ux * 12 + nx * 44, py + uy * 12 + ny * 44];
-            g.strokeStyle = edge; g.fillStyle = edge; g.lineWidth = 5; g.shadowColor = base; g.shadowBlur = 10; g.beginPath(); g.moveTo(s0[0], s0[1]); g.quadraticCurveTo(cp[0], cp[1], e0[0], e0[1]); g.stroke();
-            const ang = Math.atan2(e0[1] - cp[1], e0[0] - cp[0]); g.beginPath(); g.moveTo(e0[0], e0[1]); g.lineTo(e0[0] - 15 * Math.cos(ang - 0.5), e0[1] - 15 * Math.sin(ang - 0.5)); g.lineTo(e0[0] - 15 * Math.cos(ang + 0.5), e0[1] - 15 * Math.sin(ang + 0.5)); g.closePath(); g.fill();
-            g.lineWidth = 3.5; g.globalAlpha = 0.7; for (const o of [-12, 12]) { g.beginPath(); g.moveTo(px - ux * 16 - nx * o + ux * 6, py - uy * 16 - ny * o + uy * 6); g.lineTo(px - ux * 30 - nx * o, py - uy * 30 - ny * o); g.stroke(); } g.globalAlpha = 1; g.shadowBlur = 0;
-          }
-        }
-        if (gold) { g.fillStyle = '#fff6c2'; g.shadowColor = '#ffd21f'; g.shadowBlur = 12; for (const [sx2, sy2, r] of [[34, 40, 13], [206, 62, 10], [196, 196, 12]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const an = Math.PI * i / 4, rr = i % 2 ? r * 0.28 : r; g.lineTo(sx2 + Math.cos(an) * rr, sy2 + Math.sin(an) * rr); } g.closePath(); g.fill(); } g.shadowBlur = 0; }
+        for (const [wi, side] of [[16, 'right'], [15, 'left']]) { const W = P[wi]; if (W[2] >= TH && isHandArm(side)) { g.shadowColor = '#fff'; g.shadowBlur = 14; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(W), Y(W), 15, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = base; g.lineWidth = 4; g.stroke(); } }
+        g.globalAlpha = 1;
+        if (gold) { g.fillStyle = '#fff6c2'; g.shadowColor = '#ffd21f'; g.shadowBlur = 12; for (const [sx2, sy2, r] of [[36, 42, 14], [244, 66, 11], [232, 232, 13]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const an = Math.PI * i / 4, rr = i % 2 ? r * 0.28 : r; g.lineTo(sx2 + Math.cos(an) * rr, sy2 + Math.sin(an) * rr); } g.closePath(); g.fill(); } g.shadowBlur = 0; }
       }
       PIC.push(c);
     }
   }
   const rail = $('rail'), rg = rail.getContext('2d');
   function drawRail(vt) {
-    const w = rail.width, h = rail.height, S = 190, tgt = 112, cy = 104, ry = h - 14, speed = 400, beat = 60 / (choreo.bpm || 100), off = choreo.offset || 0; rg.clearRect(0, 0, w, h);
+    const w = rail.width, h = rail.height, S = 250, tgt = 138, cy = 132, ry = h - 14, speed = 400, beat = 60 / (choreo.bpm || 100), off = choreo.offset || 0; rg.clearRect(0, 0, w, h);
     // righello dei battiti: segmento chiaro sotto la mossa da fare
     rg.lineCap = 'round'; rg.strokeStyle = 'rgba(255,255,255,.35)'; rg.lineWidth = 3; rg.beginPath(); rg.moveTo(tgt - S / 2, ry); rg.lineTo(w, ry); rg.stroke();
     for (let k = Math.floor((vt - off) / beat) - 2; k < Math.floor((vt - off) / beat) + 14; k++) { const x = tgt + (off + k * beat - vt) * speed; if (x < tgt - S / 2 || x > w) continue; const mj = k % 4 === 0; rg.strokeStyle = 'rgba(255,255,255,' + (mj ? .7 : .4) + ')'; rg.lineWidth = mj ? 3 : 2; rg.beginPath(); rg.moveTo(x, ry - (mj ? 9 : 5)); rg.lineTo(x, ry + (mj ? 9 : 5)); rg.stroke(); }
@@ -358,7 +366,7 @@
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
-  window.__mbGame = { dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
+  window.__mbGame = { pic: (i) => PIC[i] && PIC[i].toDataURL(), dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
 })();
 </script>
 </body>
