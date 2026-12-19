@@ -4,7 +4,7 @@ Gioco di ballo da salotto: lo schermo (computer collegato alla TV) mostra il gio
 
 Prototipo attuale: test dei telefoni con "prova di ritmo" (giudizi X, OK, BENE, SUPER, PERFETTO, stelle, Superstar, Megastar).
 
-- `index.html` schermo (computer / TV)
+- `index.html` apre il menu (`home.html`); `test.html` e il test dei telefoni (computer / TV)
 - `phone.html` telefono
 - `relay.js` collegamento tramite Firebase Realtime Database
 - `firebase-config.js` configurazione del progetto Firebase
