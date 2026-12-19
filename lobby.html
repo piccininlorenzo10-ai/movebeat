@@ -15,6 +15,10 @@
   #app { position:fixed; inset:0; display:flex; flex-direction:column; padding:3vh 3vw 2vh; gap:2vh; }
   .top { display:flex; align-items:center; justify-content:space-between; gap:2vw; }
   .top .wordmark { font-size:min(6vw,7vh); }
+  .nav { display:flex; gap:.6vw; flex-wrap:wrap; }
+  .nb { color:#fff; text-decoration:none; font-weight:800; font-size:min(1.25vw,2.1vh); padding:1vh 1.1vw; border-radius:999px; white-space:nowrap; }
+  #song { color:#fff; text-decoration:none; flex:1; }
+  .brand { display:flex; align-items:center; } #logoImg { display:none; max-height:8vh; max-width:18vw; filter:drop-shadow(0 0 14px #ff4fa388); }
   .back { font:inherit; font-weight:800; color:#fff; background:#ffffff26; border:0; border-radius:999px; padding:1vh 2.2vw; cursor:pointer; text-decoration:none; }
   #song { font-size:min(2.6vw,3.6vh); font-style:italic; font-weight:900; text-transform:uppercase; text-shadow:0 .4vh 0 #0008; text-align:center; }
   #song small { display:block; font-size:.5em; font-style:normal; font-weight:600; color:var(--muted); letter-spacing:.2em; }
@@ -38,11 +42,13 @@
   .flag .rank { font-weight:900; font-style:italic; font-size:min(1.5vw,2.4vh); color:var(--gold); text-transform:uppercase; text-align:center; min-height:1.3em; text-shadow:0 0 12px #ffb40088; }
   .arena { position:relative; flex:1; min-height:0; border-radius:2.4vh; background:#0a0226a0; backdrop-filter:blur(4px); overflow:hidden; }
   #arena { position:absolute; inset:0; width:100%; height:100%; }
-  .msg { position:absolute; left:0; right:0; bottom:3.6vh; text-align:center; padding:0 2vw; font-size:min(2.2vw,3.2vh); font-weight:800; text-shadow:0 .3vh 0 #000a; }
+  .msg { position:static; text-align:center; padding:0 2vw; font-size:min(2.2vw,3.2vh); font-weight:800; text-shadow:0 .3vh 0 #000a; }
   .msg small { display:block; font-weight:600; font-size:.62em; color:var(--muted); margin-top:.6vh; }
   .btn { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(2.6vw,3.6vh); color:#fff; padding:1.4vh 2.8vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; }
   .btn:active { transform:translateY(.4vh); } .btn[hidden] { display:none; }
-  #act { position:absolute; left:50%; top:80%; transform:translate(-50%,-50%); }
+  .ctl { position:absolute; left:0; right:0; bottom:2vh; display:flex; flex-direction:column; align-items:center; gap:1.4vh; }
+  .ctl .row { display:flex; align-items:center; gap:1.6vw; }
+  #act2 { font-size:min(1.3vw,2vh) !important; padding:1vh 1.8vw !important; }
   .hint { position:fixed; bottom:.8vh; left:0; right:0; text-align:center; color:var(--muted); font-size:max(11px,1.6vh); pointer-events:none; }
   kbd { background:#ffffff26; border-radius:6px; padding:1px 8px; font:inherit; font-weight:700; }
   #link { position:fixed; right:1vw; bottom:.8vh; font-size:max(10px,1.4vh); color:#fff6; }
@@ -52,7 +58,11 @@
 <body>
 <canvas id="bg" width="640" height="360"></canvas><div id="shade"></div>
 <div id="app">
-  <div class="top"><a class="back" href="home.html">&larr; Indietro</a><div id="song"></div><div class="wordmark">Move<b>Beat</b></div></div>
+  <div class="top">
+    <nav class="nav"><a class="nb" href="home.html#songs">&#9835; Canzoni</a><a class="nb" href="editor.html">&#9998; Coreografie</a><a class="nb" href="home.html#score">&#9733; Punteggi</a><a class="nb" href="test.html">&#9742; Telefoni</a><a class="nb" href="home.html">&#9776; Menu</a></nav>
+    <a id="song" href="home.html#songs"><small>Canzone</small>Scegli la canzone</a>
+    <div class="brand"><img id="logoImg" src="logo.png" alt="MoveBeat"><div class="wordmark" id="wm">Move<b>Beat</b></div></div>
+  </div>
   <main>
     <div class="join">
       <h3>Collega il telefono</h3>
@@ -62,11 +72,11 @@
     </div>
     <div class="right">
       <div class="flags" id="flags"></div>
-      <div class="arena"><canvas id="arena"></canvas><button class="btn" id="act" hidden></button><div class="msg" id="msg"></div></div>
+      <div class="arena"><canvas id="arena"></canvas><div class="ctl"><div class="msg" id="msg"></div><div class="row"><button class="btn" id="act" hidden></button><button class="btn small" id="act2" hidden></button></div></div></div>
     </div>
   </main>
 </div>
-<div class="hint"><kbd>Invio</kbd> per andare avanti &middot; <kbd>Esc</kbd> indietro</div>
+<div class="hint"><kbd>Invio</kbd> per andare avanti &middot; <kbd>Esc</kbd> menu</div>
 <div id="link"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -84,6 +94,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
 
+  const li = $('logoImg'); li.onload = () => { li.style.display = 'block'; $('wm').style.display = 'none'; }; li.src = 'logo.png?1';
   // ---- sfondo
   const fx = MoveFx.create($('bg')), T0 = performance.now();
 
@@ -98,15 +109,17 @@
   try { const q = qrcode(0, 'M'); q.addData(phoneUrl); q.make(); $('qr').src = q.createDataURL(8, 2); } catch (e) {}
 
   // ---- canzone scelta
+  let SONG_ID = params.get('song'); try { SONG_ID = SONG_ID || sessionStorage.getItem('mb_song'); } catch (e) {}
   (async function () {
-    let id = params.get('song'); try { id = id || sessionStorage.getItem('mb_song'); } catch (e) {}
+    let id = SONG_ID;
     if (!id) return; try { const c = await MoveStore.get(id); if (c) $('song').innerHTML = '<small>Si balla</small>' + esc(c.title) + (c.artist ? '<small>' + esc(c.artist) + '</small>' : ''); window.__song = c; } catch (e) {}
   })();
 
   // ---- giocatori
   const players = new Map(); let room = null;
   const COLS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a'];
-  function newP(p) { return { id: p.id, name: p.name, color: p.color, tr: null, offs: [], lat: 0, calibrated: false, hits: 0, rank: '', status: 'Collegato', popAt: 0 }; }
+  let SAVED = {}; try { SAVED = JSON.parse(sessionStorage.getItem('mb_lat') || '{}'); } catch (e) {}
+  function newP(p) { const sv = SAVED[p.id]; return { id: p.id, name: p.name, color: p.color, tr: null, offs: [], lat: sv || 0, calibrated: !!sv, hits: 0, rank: sv ? 'Gia scaldato' : '', status: sv ? 'Pronto' : 'Collegato', popAt: 0 }; }
   function sync(list) {
     const ids = new Set(list.map((p) => p.id)); for (const id of [...players.keys()]) if (!ids.has(id)) players.delete(id);
     for (const p of list) {
@@ -136,18 +149,22 @@
   let phase = 'wait', run = null, tries = 0;
   const actBtn = $('act');
   function setMsg(h, s) { $('msg').innerHTML = esc(h) + (s ? '<small>' + esc(s) + '</small>' : ''); }
+  const act2 = $('act2');
   function phaseUpdate() {
-    if (phase !== 'wait') return;
-    const n = players.size;
-    if (!n) { setMsg('Aspettiamo i giocatori...', 'Collega il telefono con il QR qui a sinistra'); actBtn.hidden = true; }
-    else { setMsg(n === 1 ? 'C\'e\' un giocatore!' : 'Ci sono ' + n + ' giocatori!', 'Quando siete tutti, scaldiamoci un attimo'); actBtn.hidden = false; actBtn.textContent = 'Riscaldamento!'; actBtn.onclick = startWarm; }
+    if (phase === 'warm') return;
+    const n = players.size; act2.hidden = true;
+    if (!n) { phase = 'wait'; setMsg('Aspettiamo i giocatori...', 'Collega il telefono con il QR qui a sinistra'); actBtn.hidden = true; return; }
+    const all = [...players.values()].every((p) => p.calibrated), many = n === 1 ? 'C\'e\' un giocatore!' : 'Ci sono ' + n + ' giocatori!';
+    if (!SONG_ID) { phase = 'wait'; setMsg(many, 'Ora scegli la canzone'); actBtn.hidden = false; actBtn.textContent = 'Scegli la canzone'; actBtn.onclick = () => { location.href = 'home.html#songs'; }; }
+    else if (all) { phase = 'ready'; setMsg('Tutti pronti!', 'Si va a ballare'); actBtn.hidden = false; actBtn.textContent = 'Via!'; actBtn.onclick = go; act2.hidden = false; act2.textContent = 'Scaldiamoci ancora'; act2.onclick = () => { phase = 'wait'; startWarm(); }; }
+    else { phase = 'wait'; setMsg(many, 'Quando siete tutti, scaldiamoci un attimo'); actBtn.hidden = false; actBtn.textContent = 'Riscaldamento!'; actBtn.onclick = startWarm; }
   }
   let audio; function beep(when, high) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = high ? 1200 : 800; g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(0.4, when + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09); o.connect(g); g.connect(audio.destination); o.start(when); o.stop(when + 0.1); }
 
   function startWarm() {
-    if (!players.size || phase !== 'wait') return;
+    if (!players.size || phase === 'warm') return;
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-    phase = 'warm'; actBtn.hidden = true; tries++;
+    phase = 'warm'; actBtn.hidden = true; act2.hidden = true; tries++;
     const bpm = 70, period = 60000 / bpm, countIn = 4, beats = 8, lead = 1500, t0 = performance.now() + lead, a0 = audio.currentTime + lead / 1000;
     for (let i = 0; i < countIn + beats; i++) beep(a0 + i * period / 1000, i % 4 === 0);
     for (const p of players.values()) { p.offs = []; p.hits = 0; p.rank = ''; p.status = 'Scuoti a tempo!'; }
@@ -171,13 +188,13 @@
     }
     renderFlags(false);
     if (need && tries < 3) { phase = 'wait'; setMsg('Un altro giro!', 'Chi non si è sentito: muovi il telefono un po\' più forte'); actBtn.hidden = false; actBtn.textContent = 'Ancora!'; actBtn.onclick = startWarm; return; }
-    phase = 'ready'; setMsg('Tutti pronti!', 'Si va a ballare'); actBtn.hidden = false; actBtn.textContent = 'Via!'; actBtn.onclick = go;
-    try { const o = {}; for (const p of players.values()) o[p.id] = p.lat; sessionStorage.setItem('mb_lat', JSON.stringify(o)); } catch (e) {}
+    phase = 'wait'; phaseUpdate();
+    try { const o = {}; for (const p of players.values()) if (p.calibrated) o[p.id] = p.lat; sessionStorage.setItem('mb_lat', JSON.stringify(o)); } catch (e) {}
   }
   function go() {
     const pl = [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, lat: p.lat }));
     try { sessionStorage.setItem('mb_players', JSON.stringify(pl)); } catch (e) {}
-    let id = params.get('song'); try { id = id || sessionStorage.getItem('mb_song'); } catch (e) {} location.href = 'game.html?song=' + encodeURIComponent(id || '');
+    location.href = 'game.html?song=' + encodeURIComponent(SONG_ID || '');
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html'; });
 
@@ -187,7 +204,7 @@
   function fit() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; const w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
   let lastT = performance.now(), idleBeat = 0;
   function draw(now) {
-    const d = fit(), W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.46, R = Math.min(W, H) * 0.2; g.clearRect(0, 0, W, H);
+    const d = fit(), W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.26, R = Math.min(W, H) * 0.1; g.clearRect(0, 0, W, H);
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     let pulse = 0, label = '', ring = [];
     if (run) {

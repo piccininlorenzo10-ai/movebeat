@@ -20,3 +20,32 @@ input:focus, select:focus { outline:2px solid var(--neon2); outline-offset:1px; 
 .ov { background:radial-gradient(ellipse at 50% 40%,rgba(60,15,130,.72),rgba(8,2,30,.9)) !important; backdrop-filter:blur(14px) saturate(1.3) !important; }
 .pod { backdrop-filter:blur(12px); border:1px solid var(--glass-b); }
 html:has(body.aurora) { background:#0d0426 !important; } body.aurora { min-height:100vh; }
+
+/* ===== bottoni rifiniti ===== */
+.btn, .play, button.pink, button.big, .stepper button.on, .mbtn.sel, .mbtn:hover {
+  background:linear-gradient(180deg,#ff8fd3 0%,#ff4aa9 46%,#e0278f 54%,#c91a80 100%) !important;
+  border:1px solid rgba(255,255,255,.5) !important; color:#fff; text-shadow:0 2px 0 rgba(90,0,50,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 6px rgba(90,0,50,.28), 0 5px 0 #7b0f56, 0 12px 28px rgba(255,79,163,.45) !important;
+  transition:transform .12s, filter .15s, box-shadow .15s; }
+.btn:hover, .play:hover, button.pink:hover, button.big:hover { filter:brightness(1.1) saturate(1.1); }
+.btn:active, .play:active, button.pink:active, button.big:active { transform:translateY(3px) !important; box-shadow:inset 0 2px 6px rgba(90,0,50,.4), 0 2px 0 #7b0f56, 0 6px 16px rgba(255,79,163,.4) !important; }
+.btn, .play { position:relative; overflow:hidden; letter-spacing:.05em; }
+.btn::after, .play::after { content:""; position:absolute; top:0; bottom:0; width:40%; left:-60%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent); transform:skewX(-20deg); animation:shine 4.2s ease-in-out infinite; pointer-events:none; }
+@keyframes shine { 0%,62% { left:-60%; } 100% { left:140%; } }
+@media (prefers-reduced-motion:reduce) { .btn::after, .play::after { animation:none; display:none; } }
+.btn.small { background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.1)) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 3px 0 rgba(0,0,0,.35) !important; text-shadow:none; backdrop-filter:blur(8px); }
+.btn:focus-visible, .play:focus-visible, button:focus-visible, .nb:focus-visible, .back:focus-visible { outline:3px solid #3df2ff; outline-offset:3px; }
+/* bottoni di vetro (secondari) */
+.back, .nb, button.small, body:not(.phone) button:not(.pink):not(.gold):not(.big):not(.btn):not(.play):not(.mbtn):not(.danger):not(.on):not(.card) {
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.09)) !important; border:1px solid rgba(255,255,255,.3) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 3px 0 rgba(0,0,0,.3), 0 8px 18px rgba(8,0,30,.35); backdrop-filter:blur(10px); transition:transform .12s, background .15s, filter .15s; }
+.back:hover, .nb:hover, button.small:hover { filter:brightness(1.25); transform:translateY(-1px); }
+.back:active, .nb:active { transform:translateY(2px); }
+.nb { border:1px solid rgba(255,255,255,.3); }
+button.gold { background:linear-gradient(180deg,#fff08a 0%,#ffd21f 48%,#f2a900 54%,#e09500 100%) !important; border:1px solid rgba(255,255,255,.55) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 5px 0 #8a5d00, 0 10px 24px rgba(255,190,0,.4) !important; }
+button.danger { background:linear-gradient(180deg,rgba(255,110,110,.5),rgba(200,40,40,.45)) !important; border:1px solid rgba(255,160,160,.5) !important; }
+button:disabled, .btn:disabled { opacity:.45; filter:grayscale(.4); box-shadow:none !important; cursor:default; }
+.jchip { transition:transform .15s, border-color .15s; } .jchip:hover { transform:translateY(-2px); }
+#song small { display:block; font-size:.5em; font-style:normal; font-weight:600; color:var(--muted); letter-spacing:.2em; }
+body.phone button { background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%), var(--pc) !important; border:1px solid rgba(255,255,255,.45) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 6px 0 rgba(0,0,0,.35), 0 12px 24px rgba(0,0,0,.3) !important; text-shadow:0 2px 0 rgba(0,0,0,.3); }
+body.phone button:active { transform:translateY(3px); box-shadow:inset 0 2px 6px rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.35) !important; }
