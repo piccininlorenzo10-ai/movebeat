@@ -41,7 +41,7 @@
   .mstar.sup.on { color:#46e6ff; text-shadow:0 0 1.6vh #00c8ff; } .mstar.meg.on { color:#e060ff; text-shadow:0 0 1.6vh #ff4fd8; }
   #mname { margin-top:1.2vh; font-size:min(1.3vw,2vh); font-weight:800; color:var(--muted); text-align:center; text-transform:uppercase; max-width:9vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* pittogrammi */
-  #rail { position:fixed; right:2vw; bottom:3vh; width:min(50vw,88vh); height:min(17.2vw,30.3vh); pointer-events:none; }
+  #rail { position:fixed; right:2vw; bottom:3vh; width:min(50vw,88vh); height:min(17.2vw,30.3vh); pointer-events:none; border-radius:2vh; background:linear-gradient(90deg,rgba(10,5,35,.62),rgba(10,5,35,.38) 70%,rgba(10,5,35,0)); box-shadow:0 0 4vh rgba(10,5,35,.45); }
   #prog { position:fixed; left:0; right:0; bottom:0; height:.8vh; background:#ffffff1a; } #progf { height:100%; width:0; background:linear-gradient(90deg,var(--pink),var(--gold)); }
   #title { position:fixed; left:2vw; bottom:3vh; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(1.9vw,3vh); text-shadow:0 .4vh 0 #000a; } #title small { display:block; font-size:.62em; font-weight:600; color:var(--muted); font-style:normal; }
   /* schermate sopra */
@@ -245,15 +245,21 @@
         const W = (w) => w * fs;
         g.lineCap = 'round'; g.lineJoin = 'round';
         const ln = (a, b) => { g.beginPath(); g.moveTo(J[a][0], J[a][1]); g.lineTo(J[b][0], J[b][1]); g.stroke(); };
-        const group = (draw) => { g.shadowColor = base; g.shadowBlur = gold ? 26 : 18; g.strokeStyle = edge; g.fillStyle = edge; draw(6, true); g.shadowBlur = 0; g.strokeStyle = base; g.fillStyle = base; draw(0, false); };
-        const limbs = (list) => group((ex) => list.forEach(([a, b, w]) => { g.lineWidth = W(w) + ex; ln(a, b); }));
-        limbs([[23, 25, 25], [25, 27, 22], [27, 31, 17], [24, 26, 25], [26, 28, 22], [28, 32, 17]]);
-        // busto affusolato: spalle larghe, vita stretta
-        group((ex) => { g.lineWidth = ex + 4; g.beginPath(); g.moveTo(J[11][0], J[11][1]); g.lineTo(J[12][0], J[12][1]); g.lineTo(J[24][0], J[24][1]); g.lineTo(J[23][0], J[23][1]); g.closePath(); g.fill(); g.stroke(); g.lineWidth = W(24) + ex; ln(11, 12); g.lineWidth = W(36) + ex; g.beginPath(); g.moveTo(J.neck[0], J.neck[1]); g.lineTo(J.hc[0], J.hc[1]); g.stroke(); });
-        group((ex) => { g.lineWidth = W(16) + ex; g.beginPath(); g.moveTo(J.neck[0], J.neck[1]); g.lineTo(J.head[0], J.head[1]); g.stroke(); g.beginPath(); g.arc(J.head[0], J.head[1], W(27), 0, 7); g.fill(); g.lineWidth = ex ? ex : 0.01; if (ex) g.stroke(); });
-        limbs([[12, 14, 21], [14, 16, 18], [11, 13, 21], [13, 15, 18]]);
-        // mani e piedi arrotondati
-        group((ex) => { for (const key of [15, 16]) { g.beginPath(); g.arc(J[key][0], J[key][1], W(11) + ex / 2, 0, 7); g.fill(); } });
+        // una sola sagoma: prima il bordo chiaro di TUTTE le parti, poi il colore di tutte le parti -> niente righe sovrapposte ne' giunture
+        const arm = mixc(base, '#ffffff', 0.16), leg = mixc(base, '#000000', 0.12);
+        const segs = (list, ex) => list.forEach(([a, b, w]) => { g.lineWidth = W(w) + ex; ln(a, b); });
+        const LEGS = [[23, 25, 25], [25, 27, 22], [27, 31, 17], [24, 26, 25], [26, 28, 22], [28, 32, 17]], ARMS = [[12, 14, 21], [14, 16, 18], [11, 13, 21], [13, 15, 18]];
+        const torso = (ex) => { g.lineWidth = ex + 4; g.beginPath(); g.moveTo(J[11][0], J[11][1]); g.lineTo(J[12][0], J[12][1]); g.lineTo(J[24][0], J[24][1]); g.lineTo(J[23][0], J[23][1]); g.closePath(); g.fill(); g.stroke(); g.lineWidth = W(24) + ex; ln(11, 12); g.lineWidth = W(36) + ex; g.beginPath(); g.moveTo(J.neck[0], J.neck[1]); g.lineTo(J.hc[0], J.hc[1]); g.stroke(); };
+        const head = (ex) => { g.lineWidth = W(16) + ex; g.beginPath(); g.moveTo(J.neck[0], J.neck[1]); g.lineTo(J.head[0], J.head[1]); g.stroke(); g.beginPath(); g.arc(J.head[0], J.head[1], W(27) + ex / 2, 0, 7); g.fill(); };
+        const hands = (ex) => { for (const key of [15, 16]) { g.beginPath(); g.arc(J[key][0], J[key][1], W(11) + ex / 2, 0, 7); g.fill(); } };
+        g.shadowColor = base; g.shadowBlur = gold ? 28 : 20; g.strokeStyle = edge; g.fillStyle = edge;
+        segs(LEGS, 6); torso(6); head(6); segs(ARMS, 6); hands(6);
+        g.shadowBlur = 0;
+        g.strokeStyle = leg; g.fillStyle = leg; segs(LEGS, 0);
+        g.strokeStyle = base; g.fillStyle = base; torso(0); head(0);
+        g.strokeStyle = arm; g.fillStyle = arm; segs(ARMS, 0); hands(0);
+        // riflesso di luce sul busto e sulla testa
+        g.globalAlpha = 0.35; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(J.head[0] - W(9), J.head[1] - W(10), W(7), W(4.5), -0.6, 0, 7); g.fill(); g.globalAlpha = 1;
         g.shadowBlur = 0;
         // segni di movimento: archetti accanto a mani e piedi che si muovono; freccia curva per i gesti ampi
         for (const j of [15, 16, 27, 28]) {
@@ -273,7 +279,7 @@
   }
   const rail = $('rail'), rg = rail.getContext('2d');
   function drawRail(vt) {
-    const w = rail.width, h = rail.height, S = 250, tgt = 138, cy = 132, ry = h - 14, speed = 400, beat = 60 / (choreo.bpm || 100), off = choreo.offset || 0; rg.clearRect(0, 0, w, h);
+    const w = rail.width, h = rail.height, S = 230, tgt = 130, cy = 134, ry = h - 14, speed = 560, beat = 60 / (choreo.bpm || 100), off = choreo.offset || 0; rg.clearRect(0, 0, w, h);
     // righello dei battiti: segmento chiaro sotto la mossa da fare
     rg.lineCap = 'round'; rg.strokeStyle = 'rgba(255,255,255,.35)'; rg.lineWidth = 3; rg.beginPath(); rg.moveTo(tgt - S / 2, ry); rg.lineTo(w, ry); rg.stroke();
     for (let k = Math.floor((vt - off) / beat) - 2; k < Math.floor((vt - off) / beat) + 14; k++) { const x = tgt + (off + k * beat - vt) * speed; if (x < tgt - S / 2 || x > w) continue; const mj = k % 4 === 0; rg.strokeStyle = 'rgba(255,255,255,' + (mj ? .7 : .4) + ')'; rg.lineWidth = mj ? 3 : 2; rg.beginPath(); rg.moveTo(x, ry - (mj ? 9 : 5)); rg.lineTo(x, ry + (mj ? 9 : 5)); rg.stroke(); }
