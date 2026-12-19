@@ -110,6 +110,7 @@
     $('title').innerHTML = esc(choreo.title) + '<small>' + esc(choreo.artist || '') + '</small>';
     try { bestSong = (JSON.parse(localStorage.getItem('mb_best') || '{}')[id]) || null; } catch (e) {}
     MIRROR = !(choreo.fx && choreo.fx.mirror === false); makePictos();
+    try { const ic = await MoveStore.getIcons(id); if (ic) await useIcons(ic); } catch (e) {}
   }
 
   // ---------- giocatori ----------
@@ -282,6 +283,18 @@
         if (gold) { g.fillStyle = '#fff6c2'; g.shadowColor = '#ffd21f'; g.shadowBlur = 12; for (const [sx2, sy2, r] of [[36, 42, 14], [244, 66, 11], [232, 232, 13]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const an = Math.PI * i / 4, rr = i % 2 ? r * 0.28 : r; g.lineTo(sx2 + Math.cos(an) * rr, sy2 + Math.sin(an) * rr); } g.closePath(); g.fill(); } g.shadowBlur = 0; }
       }
       PIC.push(c);
+    }
+  }
+  // omini caricati dall'editor (fatti con una IA): sostituiscono il disegno automatico, mossa per mossa
+  async function useIcons(ic) {
+    const keys = Object.keys(ic).map((k) => [+k, k]);
+    for (const m of moves) {
+      const hit = keys.find(([t]) => Math.abs(t - m.t) < 0.03); if (!hit) continue;
+      try {
+        const img = new Image(); img.src = ic[hit[1]]; await img.decode();
+        const c = document.createElement('canvas'); c.width = c.height = 280; const g = c.getContext('2d'), sc = Math.min(260 / img.width, 260 / img.height);
+        g.drawImage(img, 140 - img.width * sc / 2, 140 - img.height * sc / 2, img.width * sc, img.height * sc); PIC[m.i] = c;
+      } catch (e) {}
     }
   }
   const rail = $('rail'), rg = rail.getContext('2d');

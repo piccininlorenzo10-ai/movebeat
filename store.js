@@ -49,6 +49,7 @@
         tx.objectStore('poses').delete(id);
         tx.objectStore('poses').delete(id + '#mask');
         tx.objectStore('poses').delete(id + '#bg');
+        tx.objectStore('poses').delete(id + '#icons');
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       }));
@@ -59,6 +60,8 @@
     saveBg(id, blob) { return run('poses', 'readwrite', (st) => st.put(blob, id + '#bg')); },
     getBg(id) { return run('poses', 'readonly', (st) => st.get(id + '#bg')); },
     delBg(id) { return run('poses', 'readwrite', (st) => st.delete(id + '#bg')); },
+    saveIcons(id, obj) { return run('poses', 'readwrite', (st) => (obj && Object.keys(obj).length ? st.put(obj, id + '#icons') : st.delete(id + '#icons'))); },
+    getIcons(id) { return run('poses', 'readonly', (st) => st.get(id + '#icons')); },
     getMask(id) { return run('poses', 'readonly', (s) => s.get(id + '#mask')); },
     getPose(id) { return run('poses', 'readonly', (s) => s.get(id)); },
     getAudio(id) { return run('audio', 'readonly', (s) => s.get(id)); },

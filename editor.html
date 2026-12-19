@@ -158,6 +158,17 @@
       <button id="snap" style="margin-top:18px">Aggancia ai battiti</button>
       <button id="clear" class="danger" style="margin-top:18px">Cancella tutte le mosse</button>
     </div>
+
+      <details><summary>Icone delle mosse (omini fatti con la tua IA)</summary>
+      <div class="hint">Le icone in basso durante il ballo di solito le disegna il gioco da solo. Se vuoi omini identici ai tuoi (fatti con la tua IA), fai cosi: <b>1.</b> premi "Esporta le mosse": scarica poche immagini leggere con un fotogramma per ogni mossa, numerato, e un file di testo con le istruzioni. <b>2.</b> Dai tutto alla tua IA e fatti fare un omino per ogni numero (sfondo trasparente, file chiamati <b>1.png, 2.png, 3.png...</b>). <b>3.</b> Premi "Carica gli omini" e scegli tutti i file insieme. Le mosse senza omino usano il disegno automatico. Poi salva la coreografia. Nulla viene caricato su internet.</div>
+      <div class="row">
+        <button id="icExp">1. Esporta le mosse per l'IA</button>
+        <button id="icUp" class="pink">2. Carica gli omini</button>
+        <button id="icClr" class="danger">Togli tutte le icone</button>
+        <input id="icFile" type="file" accept="image/*" multiple hidden>
+        <span class="count"><span class="n" id="icN">Icone: 0</span></span>
+      </div>
+      </details>
     
       </details>
       <div class="nav"><button data-go="2">&larr; Indietro</button><button class="pink" data-go="4">Avanti: l'aspetto &rarr;</button></div>
@@ -214,7 +225,7 @@
   const au = $('vid');
   au.preservesPitch = true;
   let objUrl = null, peaks = null, bucket = 0.02, audioCtx = null, mono = null, monoSr = 0;
-  const S = { mask: null, fx: { scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false };
+  const S = { mask: null, fx: { scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, poses: null, poseDirty: false, isVideo: false, id: null, audioBlob: null, audioName: '', duration: 0, moves: [], sel: null, audioDirty: false, icons: {} };
   const SPAN = 12, HEAD = 0.35; // secondi visibili e posizione della testina
 
   function fmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
@@ -688,17 +699,73 @@
       if (S.poses && S.poseDirty) { await MoveStore.savePose(c.id, S.poses); S.poseDirty = false; }
       if (S.bgDirty) { if (S.bgBlob) await MoveStore.saveBg(c.id, S.bgBlob); else await MoveStore.delBg(c.id); S.bgDirty = false; }
       if (S.mask && S.maskDirty) { await MoveStore.saveMask(c.id, S.mask); S.maskDirty = false; }
+      await MoveStore.saveIcons(c.id, S.icons);
       say('Coreografia salvata: "' + c.title + '" (' + c.moves.length + ' mosse, ' + c.moves.filter((m) => m.g).length + " d'oro).", 'ok');
       refreshList();
     } catch (e) { say('Non sono riuscito a salvare: ' + (e && e.message ? e.message : e), 'err'); }
   });
+
+
+  // ---------- icone delle mosse (omini fatti con una IA) ----------
+  const tkey = (t) => (Math.round(t * 1000) / 1000).toFixed(3);
+  function icUpdate() { const n = S.moves.filter((m) => S.icons[tkey(m.t)]).length; $('icN').textContent = 'Icone: ' + n + ' di ' + S.moves.length; }
+  const seekTo = (t) => new Promise((res) => { const f = () => { au.removeEventListener('seeked', f); res(); }; au.addEventListener('seeked', f); au.currentTime = Math.min(Math.max(0, t), (au.duration || t) - 0.05); setTimeout(res, 2500); });
+  async function exportForAI() {
+    if (!S.moves.length) { say('Segna prima le mosse.', 'err'); return; }
+    if (!S.isVideo || !au.videoWidth) { say('Serve il video della coreografia: caricalo o aprilo nell\'editor.', 'err'); return; }
+    const was = au.currentTime, wasPaused = au.paused; au.pause();
+    const mirror = !(S.fx && S.fx.mirror === false), moves = S.moves.slice().sort((a, b) => a.t - b.t), C = 3, R = 3, CW = 420, CH = Math.round(CW * au.videoHeight / au.videoWidth) + 0;
+    let sheets = 0, names = [];
+    try {
+      for (let s0 = 0; s0 < moves.length; s0 += C * R) {
+        const cv = document.createElement('canvas'); cv.width = C * CW; cv.height = R * CH; const g = cv.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, cv.width, cv.height);
+        for (let k = 0; k < C * R && s0 + k < moves.length; k++) {
+          const m = moves[s0 + k], x = (k % C) * CW, y = Math.floor(k / C) * CH; say('Preparo le immagini... mossa ' + (s0 + k + 1) + ' di ' + moves.length);
+          await seekTo(m.t); g.save(); if (mirror) { g.translate(x + CW, y); g.scale(-1, 1); g.drawImage(au, 0, 0, CW, CH); } else g.drawImage(au, x, y, CW, CH); g.restore();
+          g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, CW - 2, CH - 2);
+          g.font = 'bold 44px sans-serif'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = m.g ? '#ffd21f' : '#fff'; const lab = (s0 + k + 1) + (m.g ? ' ORO' : ''); g.strokeText(lab, x + 12, y + 50); g.fillText(lab, x + 12, y + 50);
+        }
+        sheets++; const nm = 'mosse-' + safeName($('title').value) + '-' + sheets + '.jpg'; names.push(nm);
+        await new Promise((res) => cv.toBlob((bl) => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); res(); }, 600); }, 'image/jpeg', 0.86));
+      }
+      const txt = 'ISTRUZIONI PER LA TUA IA (canzone: ' + ($('title').value || 'senza titolo') + ', ' + moves.length + ' mosse)\n\n'
+        + 'Ti allego ' + sheets + ' immagini (' + names.join(', ') + '). Ognuna contiene dei fotogrammi di un ballerino, ognuno col suo numero (la scritta ORO indica una mossa speciale).\n'
+        + 'Per OGNI numero crea un\'immagine separata di un omino stilizzato che fa la stessa posa del ballerino:\n'
+        + '- omino al neon pieno, in un solo colore (a rotazione: azzurro, rosa, giallo, arancione, verde, viola; le mosse ORO sono dorate), corpo in un pezzo unico, arti morbidi e uniformi, testa tonda;\n'
+        + '- bordo chiaro e sottile con leggero alone luminoso;\n'
+        + '- frecce curve e piccoli archetti vicino alle mani o ai piedi che si muovono, dello stesso colore chiaro;\n'
+        + '- SFONDO TRASPARENTE, omino intero e centrato, immagine quadrata;\n'
+        + '- la posa deve essere quella del fotogramma, come appare nell\'immagine (e\' gia\' specchiata come nel gioco);\n'
+        + '- stesso stile per tutti gli omini.\n'
+        + 'Salva i file con il numero della mossa: 1.png, 2.png, 3.png, ...\n';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'istruzioni-per-la-IA.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 600);
+      say('Fatto: ho scaricato ' + sheets + ' immagine/i e il file con le istruzioni. Dai tutto alla tua IA.', 'ok');
+    } catch (err) { say('Non sono riuscito a preparare le immagini: ' + (err && err.message ? err.message : err), 'err'); }
+    au.currentTime = was; if (!wasPaused) au.play().catch(() => {});
+  }
+  async function loadIcons(files) {
+    const moves = S.moves.slice().sort((a, b) => a.t - b.t); let ok = 0, skip = [];
+    for (const f of files) {
+      const mm = /(\d+)/.exec(f.name), n = mm ? +mm[1] : 0; if (!n || n > moves.length) { skip.push(f.name); continue; }
+      try {
+        const bmp = await createImageBitmap(f), sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        S.icons[tkey(moves[n - 1].t)] = cv.toDataURL('image/png'); ok++;
+      } catch (e) { skip.push(f.name); }
+    }
+    icUpdate(); if (S.id) { try { await MoveStore.saveIcons(S.id, S.icons); } catch (e) {} }
+    say(ok + ' icone caricate' + (skip.length ? ' (non capisco il numero o il file di: ' + skip.join(', ') + ')' : '') + (S.id ? '.' : '. Ricorda di salvare la coreografia.'), skip.length && !ok ? 'err' : 'ok');
+  }
+  $('icExp').addEventListener('click', exportForAI);
+  $('icUp').addEventListener('click', () => $('icFile').click());
+  $('icFile').addEventListener('change', (ev) => { const fl = [...ev.target.files]; ev.target.value = ''; if (fl.length) loadIcons(fl); });
+  $('icClr').addEventListener('click', async () => { if (!Object.keys(S.icons).length || !confirm('Togliere tutte le icone caricate? Torna il disegno automatico.')) return; S.icons = {}; icUpdate(); if (S.id) { try { await MoveStore.saveIcons(S.id, {}); } catch (e) {} } say('Icone tolte.', 'ok'); });
 
   function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function safeName(s) { return (s || 'coreografia').replace(/[^A-Za-z0-9 _.-]/g, '').trim().replace(/\s+/g, '-') || 'coreografia'; }
 
   async function openChoreo(id) {
     const c = await MoveStore.get(id); if (!c) return;
-    au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false;
+    au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false; S.icons = (await MoveStore.getIcons(c.id)) || {}; icUpdate();
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
     $('hand').value = c.hand || 'right'; S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();

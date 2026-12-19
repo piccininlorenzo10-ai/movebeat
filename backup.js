@@ -12,6 +12,7 @@
     if (media) add('media', media);
     if (poses) add('poses', new Blob([enc.encode(JSON.stringify(poses))], { type: 'application/json' }));
     const bg = await MoveStore.getBg(id); if (bg) add('bg', bg);
+    const icons = await MoveStore.getIcons(id); if (icons && Object.keys(icons).length) add('icons', new Blob([enc.encode(JSON.stringify(icons))], { type: 'application/json' }));
     if (mask && mask.data) add('mask', new Blob([mask.data]), { w: mask.w, h: mask.h, step: mask.step });
     const head = enc.encode(JSON.stringify(meta)), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
     return new Blob([enc.encode(MAGIC), len, head].concat(parts), { type: 'application/octet-stream' });
@@ -29,6 +30,7 @@
     await MoveStore.save(c);
     if (get.media) await MoveStore.saveAudio(c.id, get.media.blob);
     if (get.bg) await MoveStore.saveBg(c.id, get.bg.blob);
+    if (get.icons) await MoveStore.saveIcons(c.id, JSON.parse(await get.icons.blob.text()));
     if (get.poses) await MoveStore.savePose(c.id, JSON.parse(await get.poses.blob.text()));
     if (get.mask) { const p = get.mask.p; await MoveStore.saveMask(c.id, { w: p.w, h: p.h, step: p.step, data: new Uint8Array(await get.mask.blob.arrayBuffer()) }); }
     return c;

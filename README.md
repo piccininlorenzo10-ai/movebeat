@@ -9,3 +9,6 @@ Prototipo attuale: test dei telefoni con "prova di ritmo" (giudizi X, OK, BENE, 
 - `relay.js` collegamento tramite Firebase Realtime Database
 - `firebase-config.js` configurazione del progetto Firebase
 - `database.rules.json` regole del database (solo la parte `rooms` e' accessibile)
+
+## Icone delle mosse con la tua IA
+Nell editor, scheda Mosse > "Icone delle mosse": esporta i fotogrammi numerati, fai gli omini con la tua IA (1.png, 2.png...), caricali. Il gioco li usa al posto del disegno automatico. Sono inclusi nel backup.
