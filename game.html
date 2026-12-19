@@ -225,33 +225,34 @@
         if (x1 < x0) { x0 = -0.2; x1 = 0.2; y0 = -0.4; y1 = 0.5; } const padH = 0.1, bh = Math.max(0.3, y1 - y0 + padH), bw = Math.max(0.25, x1 - x0 + 0.08), k = Math.min(215 / bh, 235 / bw), cx = 140 - ((x0 + x1) / 2) * k, cy = 146 - ((y0 - padH / 2 + y1) / 2) * k;
         const X = (q) => cx + sgn * (q[0] - hx) * k * asp, Y = (q) => cy + (q[1] - hy) * k, HI = handInfo().arms, isHandArm = (s) => HI === 'both' || HI === s;
         g.lineCap = 'round'; g.lineJoin = 'round';
-        const DK = '#120a30', armCol = mixc(base, '#ffffff', 0.3);
-        // omino ben leggibile: ogni parte ha un contorno scuro, cosi' braccia e gambe si separano dal busto
-        const body = (PP, pass, alpha) => {
-          const vis = (i) => PP[i][2] >= TH, add = pass === 0 ? 9 : 0; g.globalAlpha = alpha;
-          if (pass === 0) { g.shadowColor = base; g.shadowBlur = gold ? 26 : 18; } else g.shadowBlur = 0;
-          const seg = (a, b, w, col) => { if (!vis(a) || !vis(b)) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X(PP[a]), Y(PP[a])); g.lineTo(X(PP[b]), Y(PP[b])); g.stroke(); };
-          const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-          const part = (fn) => { if (pass === 0) fn(edge, add); else { fn(DK, 7); fn(null, 0); } };
-          const legs = [[23, 25, 22], [25, 27, 19], [24, 26, 22], [26, 28, 19], [27, 31, 11], [28, 32, 11]];
-          const torso = () => [11, 12, 24, 23].every(vis);
-          const Hd = PP[0], nk = [(X(PP[11]) + X(PP[12])) / 2, (Y(PP[11]) + Y(PP[12])) / 2];
-          const col = (c) => (c || base);
-          // gambe
-          if (pass === 0) legs.forEach(([a, b, w]) => seg(a, b, w + add, edge)); else { legs.forEach(([a, b, w]) => seg(a, b, w + 6, DK)); legs.forEach(([a, b, w]) => seg(a, b, w, base)); }
-          // busto
-          const tor = (c, ex) => { if (!torso()) return; g.fillStyle = c; g.strokeStyle = c; g.lineWidth = 22 + ex; g.beginPath(); g.moveTo(X(PP[11]), Y(PP[11])); g.lineTo(X(PP[12]), Y(PP[12])); g.lineTo(X(PP[24]), Y(PP[24])); g.lineTo(X(PP[23]), Y(PP[23])); g.closePath(); g.fill(); g.stroke(); };
-          if (pass === 0) tor(edge, add); else { tor(DK, 6); tor(base, 0); }
-          // collo e testa
-          const headF = (c, ex) => { if (PP[0][2] < TH) return; g.strokeStyle = c; g.lineWidth = 12 + ex; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(X(Hd), Y(Hd) + 8); g.stroke(); dot(X(Hd), Y(Hd) - 2, 22 + ex / 2, c); };
-          if (pass === 0) headF(edge, add); else { headF(DK, 6); headF(base, 0); }
-          // braccia (piu' chiare, sopra il busto)
-          const arms = [[12, 14, 16], [14, 16, 14], [11, 13, 16], [13, 15, 14]];
-          if (pass === 0) { arms.forEach(([a, b, w]) => seg(a, b, w + add, edge)); }
-          else { arms.forEach(([a, b, w]) => seg(a, b, w + 6, DK)); arms.forEach(([a, b, w]) => seg(a, b, w, armCol)); }
-          for (const w of [15, 16]) if (vis(w)) { if (pass === 0) dot(X(PP[w]), Y(PP[w]), 11 + add / 2, edge); else { dot(X(PP[w]), Y(PP[w]), 14, DK); dot(X(PP[w]), Y(PP[w]), 10.5, armCol); } }
+        // stile neon: tubi luminosi con anima bianca; il busto e' un contorno al neon con interno scuro, cosi' le braccia restano ben visibili
+        const lite = mixc(base, '#ffffff', 0.75), deep = mixc(base, '#120a30', 0.72);
+        const body = (PP, alpha) => {
+          const vis = (i) => PP[i][2] >= TH; g.globalAlpha = alpha;
+          const seg = (a, b, w, col, blur) => { if (!vis(a) || !vis(b)) return; g.shadowColor = base; g.shadowBlur = blur; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X(PP[a]), Y(PP[a])); g.lineTo(X(PP[b]), Y(PP[b])); g.stroke(); };
+          const tube = (list) => { list.forEach(([a, b, w]) => seg(a, b, w, base, gold ? 30 : 22)); list.forEach(([a, b, w]) => seg(a, b, w, base, 0)); list.forEach(([a, b, w]) => seg(a, b, Math.max(3, w * 0.32), lite, 0)); };
+          // busto: sagoma scura con bordo neon
+          if ([11, 12, 24, 23].every(vis)) { const path = () => { g.beginPath(); g.moveTo(X(PP[11]), Y(PP[11])); g.lineTo(X(PP[12]), Y(PP[12])); g.lineTo(X(PP[24]), Y(PP[24])); g.lineTo(X(PP[23]), Y(PP[23])); g.closePath(); };
+            g.shadowColor = base; g.shadowBlur = gold ? 30 : 22; g.strokeStyle = base; g.lineWidth = 30; path(); g.stroke(); g.shadowBlur = 0; g.fillStyle = deep; g.strokeStyle = deep; g.lineWidth = 22; path(); g.fill(); g.stroke();
+            g.strokeStyle = base; g.lineWidth = 3; g.globalAlpha = alpha * 0.9; path(); g.stroke(); g.globalAlpha = alpha; }
+          tube([[23, 25, 19], [25, 27, 17], [24, 26, 19], [26, 28, 17], [27, 31, 10], [28, 32, 10]]);
+          // testa: anello luminoso pieno
+          if (vis(0)) { const hx2 = X(PP[0]), hy2 = Y(PP[0]) - 2, nk = [(X(PP[11]) + X(PP[12])) / 2, (Y(PP[11]) + Y(PP[12])) / 2];
+            g.shadowColor = base; g.shadowBlur = 22; g.strokeStyle = base; g.lineWidth = 11; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(hx2, hy2 + 14); g.stroke();
+            g.fillStyle = base; g.beginPath(); g.arc(hx2, hy2, 22, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = lite; g.beginPath(); g.arc(hx2 - 5, hy2 - 6, 8, 0, 7); g.fill(); }
+          tube([[12, 14, 16], [14, 16, 14], [11, 13, 16], [13, 15, 14]]);
+          for (const w of [15, 16]) if (vis(w)) { g.shadowColor = base; g.shadowBlur = 16; g.fillStyle = base; g.beginPath(); g.arc(X(PP[w]), Y(PP[w]), 12, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = lite; g.beginPath(); g.arc(X(PP[w]), Y(PP[w]), 5, 0, 7); g.fill(); }
+          g.shadowBlur = 0;
         };
-        g.globalAlpha = 1; body(P, 0, 1); g.shadowBlur = 0; body(P, 1, 1); g.globalAlpha = 1;
+        body(P, 1); g.globalAlpha = 1;
+        // segni di movimento: archi sfumati dietro mani e piedi che si muovono, con freccia
+        for (const j of [15, 16, 27, 28]) {
+          const pts = []; for (let dt = -0.3; dt <= 0.0; dt += 0.05) { const Q = smoothPose(m.t + dt); if (Q && Q[j][2] >= TH) pts.push([X(Q[j]), Y(Q[j])]); }
+          if (pts.length < 4) continue; let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (len < 60) continue;
+          g.lineCap = 'round'; g.shadowColor = base; g.shadowBlur = 8; g.strokeStyle = lite;
+          for (let i = 1; i < pts.length; i++) { const u = i / (pts.length - 1); g.globalAlpha = 0.1 + 0.5 * u; g.lineWidth = 2 + 3 * u; g.setLineDash([7, 6]); g.beginPath(); g.moveTo(pts[i - 1][0], pts[i - 1][1]); g.lineTo(pts[i][0], pts[i][1]); g.stroke(); }
+          g.setLineDash([]); const e = pts[pts.length - 1], s0 = pts[pts.length - 3], ang = Math.atan2(e[1] - s0[1], e[0] - s0[0]); g.globalAlpha = 0.75; g.fillStyle = lite; g.beginPath(); g.moveTo(e[0] + 13 * Math.cos(ang), e[1] + 13 * Math.sin(ang)); g.lineTo(e[0] + 4 * Math.cos(ang + 2.2), e[1] + 4 * Math.sin(ang + 2.2)); g.lineTo(e[0] + 4 * Math.cos(ang - 2.2), e[1] + 4 * Math.sin(ang - 2.2)); g.closePath(); g.fill(); g.shadowBlur = 0; g.globalAlpha = 1;
+        }
         // mano dei comandi: cerchio chiaro (il guanto)
         for (const [wi, side] of [[16, 'right'], [15, 'left']]) { const W = P[wi]; if (W[2] >= TH && isHandArm(side)) { g.shadowColor = '#fff'; g.shadowBlur = 14; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(W), Y(W), 15, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = base; g.lineWidth = 4; g.stroke(); } }
         g.globalAlpha = 1;
