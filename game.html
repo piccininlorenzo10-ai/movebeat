@@ -12,9 +12,13 @@
   #vid { position:fixed; left:-9999px; width:2px; height:2px; }
   #vig { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%, #0000 55%, #0009 100%); }
   #goldflash { position:fixed; inset:0; pointer-events:none; opacity:0; box-shadow:inset 0 0 12vh 2vh #ffd21f; transition:opacity .5s; }
+  .flag.pop { animation:fpop .35s cubic-bezier(.2,1.6,.4,1); } @keyframes fpop { 0% { transform:translateY(0) scale(1); } 35% { transform:translateY(1vh) scale(1.07); } 100% { transform:none; } }
+  .spk { position:absolute; left:50%; top:60%; width:1.6vh; height:1.6vh; pointer-events:none; color:var(--gold); font-size:2.4vh; line-height:1; animation:spk .8s ease-out forwards; text-shadow:0 0 1vh currentColor; z-index:3; }
+  @keyframes spk { from { opacity:1; transform:translate(-50%,-50%) scale(.4); } to { opacity:0; transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2) rotate(180deg); } }
+  #edge { position:fixed; inset:0; pointer-events:none; opacity:0; box-shadow:inset 0 0 14vh 1vh var(--ec,#ff4fd8); transition:opacity .45s; }
   /* bandierine */
   #flags { --n:4; position:fixed; top:0; left:0; right:0; display:flex; justify-content:center; gap:1.2vw; padding:0 2vw; pointer-events:none; }
-  .flag { width:min(20vw,36vh,calc((96vw - (var(--n) - 1) * 1.2vw) / var(--n))); border-radius:0 0 3vh 3vh; padding:1.2vh .6vw 1.4vh; background:linear-gradient(#1a0a4acc,#12053ad9); border-top:1.2vh solid var(--c); box-shadow:0 1vh 3vh #0009; display:flex; flex-direction:column; align-items:center; gap:.3vh; position:relative; }
+  .flag { position:relative; width:min(20vw,36vh,calc((96vw - (var(--n) - 1) * 1.2vw) / var(--n))); border-radius:0 0 3vh 3vh; padding:1.2vh .6vw 1.4vh; background:linear-gradient(#1a0a4acc,#12053ad9); border-top:1.2vh solid var(--c); box-shadow:0 1vh 3vh #0009; display:flex; flex-direction:column; align-items:center; gap:.3vh; position:relative; }
   #flags.many .avatar { display:none; } #flags.many .nm { max-width:9vw; font-size:min(1.3vw,2.2vh); } #flags.many .sc { font-size:min(1.9vw,3.2vh); } #flags.many .stars { font-size:min(1.3vw,2.2vh); letter-spacing:0; }
   #flags.many .judge { font-size:min(1.7vw,2.8vh); white-space:nowrap; }
   #podium.many { flex-wrap:wrap; max-width:96vw; gap:1.2vw; } #podium.many .pod { width:min(14vw,24vh); padding:1.2vh .4vw; } #podium.many .pod .pt { font-size:min(2.2vw,3.6vh); } #podium.many .pod .avatar { width:min(3vw,5vh); font-size:min(1.6vw,2.6vh); } #podium.many .pod.first { transform:none; }
@@ -78,7 +82,7 @@
 <link rel="stylesheet" href="ui.css">
 </head>
 <body>
-<canvas id="stage" width="1280" height="720"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div>
+<canvas id="stage" width="1280" height="720"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div><div id="edge"></div>
 <div id="flags"></div>
 <div id="meter"><div id="mbar"></div></div>
 <canvas id="rail" width="900" height="310"></canvas>
@@ -226,6 +230,15 @@
     el.className = 'judge j-' + key + (u ? ' pic' : ''); el.textContent = '';
     if (u) { const im = new Image(); im.src = u; im.alt = txt; im.onerror = () => { el.classList.remove('pic'); el.textContent = txt; }; if (key === 'XORO') im.style.filter = 'grayscale(.7) brightness(.8)'; el.appendChild(im); } else el.textContent = txt;
     void el.offsetWidth; el.classList.add('go');
+    // animazioni carine: la bandierina "salta" e per i giudizi alti partono scintille e un bagliore ai bordi
+    if (!r.miss && key !== 'X') {
+      p.el.classList.remove('pop'); void p.el.offsetWidth; p.el.classList.add('pop');
+      if (key === 'SUPER' || key === 'PERFETTO' || key === 'ORO') {
+        const n = key === 'SUPER' ? 5 : 9, cols = [p.color, '#ffd21f', '#fff'];
+        for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.className = 'spk'; s.textContent = i % 3 ? '\u2726' : '\u2605'; const a = (i / n) * 6.283 + Math.random() * 0.5, d = 5 + Math.random() * 7; s.style.cssText = '--dx:' + (Math.cos(a) * d).toFixed(1) + 'vh;--dy:' + (Math.sin(a) * d).toFixed(1) + 'vh;color:' + cols[i % 3]; p.el.appendChild(s); setTimeout(() => s.remove(), 850); }
+        const ed = $('edge'); ed.style.setProperty('--ec', p.color); ed.style.opacity = key === 'SUPER' ? 0.35 : 0.6; setTimeout(() => (ed.style.opacity = 0), 220);
+      }
+    }
   }
   function gold() { const e = $('goldflash'); e.style.opacity = 1; setTimeout(() => (e.style.opacity = 0), 350); }
   function closeWindows(vt) {
