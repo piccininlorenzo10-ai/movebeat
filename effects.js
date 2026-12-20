@@ -130,14 +130,35 @@
       if (glow) { g.shadowColor = color; g.shadowBlur = 16; }
       g.drawImage(layer, 0, 0); if (glow) g.drawImage(layer, 0, 0); g.restore();
     }
+    const parts = [];
     function draw(a) {
       const opts = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, a.opts || {});
       const t = a.t, bpm = a.bpm || 100, per = 60 / bpm, ph = ((((t - (a.offset || 0)) / per) % 1) + 1) % 1, pulse = Math.exp(-ph * 4);
       const bgOk = a.bg && (a.bg.naturalWidth || a.bg.videoWidth || a.bg.width), bgw = bgOk ? (a.bg.naturalWidth || a.bg.videoWidth || a.bg.width) : 0, bgh = bgOk ? (a.bg.naturalHeight || a.bg.videoHeight || a.bg.height) : 0;
-      if (bgOk && opts.bg) { // sfondo con immagine o video, adattato allo schermo, con luci a tempo
-        const s = Math.max(W / bgw, H / bgh); g.drawImage(a.bg, (W - bgw * s) / 2, (H - bgh * s) / 2, bgw * s, bgh * s);
+      if (bgOk && opts.bg) { // sfondo con immagine o video: si muove piano, pulsa a tempo, luci che scorrono e coriandoli
         const sp0 = PC[scenePal(...String(opts.scene).split(':').map(Number))] || PC[0], bi = Math.floor(((t - (a.offset || 0)) / per)), L = bi % 2 ? 0 : 1;
-        g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(L ? W * 0.12 : W * 0.88, -H * 0.1, 0, L ? W * 0.12 : W * 0.88, -H * 0.1, H * 1.1); gr.addColorStop(0, css(sp0[1], 0.1 + 0.28 * pulse)); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+        const isImg = !(a.bg.videoWidth), kb = isImg ? 1.06 + 0.018 * Math.sin(t * 0.17) + 0.010 * pulse : 1.01 + 0.006 * pulse; // "respiro" lento + battito
+        const s = Math.max(W / bgw, H / bgh) * kb, px = isImg ? Math.sin(t * 0.11) * W * 0.012 : 0, py = isImg ? Math.cos(t * 0.09) * H * 0.008 : 0;
+        g.drawImage(a.bg, (W - bgw * s) / 2 + px, (H - bgh * s) / 2 + py, bgw * s, bgh * s);
+        g.save(); g.globalCompositeOperation = 'lighter';
+        // fasci di luce larghi che oscillano dal soffitto
+        for (let q = 0; q < 3; q++) { const ang = Math.sin(t * (0.35 + q * 0.13) + q * 2.1) * 0.35, cx = W * (0.2 + q * 0.3), col = [sp0[1], sp0[2], sp0[3]][q];
+          g.save(); g.translate(cx, -H * 0.05); g.rotate(ang); const bm = g.createLinearGradient(0, 0, 0, H * 1.15); bm.addColorStop(0, css(col, 0.16 + 0.16 * pulse)); bm.addColorStop(1, css(col, 0)); g.fillStyle = bm; g.beginPath(); g.moveTo(-W * 0.015, 0); g.lineTo(W * 0.015, 0); g.lineTo(W * 0.1, H * 1.15); g.lineTo(-W * 0.1, H * 1.15); g.closePath(); g.fill(); g.restore(); }
+        // lampo di colore alternato a sinistra e a destra a ogni battito
+        const gr = g.createRadialGradient(L ? W * 0.12 : W * 0.88, -H * 0.1, 0, L ? W * 0.12 : W * 0.88, -H * 0.1, H * 1.1); gr.addColorStop(0, css(sp0[1], 0.08 + 0.26 * pulse)); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        // pavimento: riflesso luminoso che scorre e pulsa
+        const fl = g.createLinearGradient(0, H * 0.62, 0, H); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(1, css(sp0[2], 0.1 + 0.2 * pulse)); g.fillStyle = fl; g.fillRect(0, H * 0.62, W, H * 0.38);
+        const sx = ((t * 0.22) % 1.4 - 0.2) * W; const sh = g.createLinearGradient(sx - W * 0.18, 0, sx + W * 0.18, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,' + (0.05 + 0.07 * pulse) + ')'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, H * 0.58, W, H * 0.42);
+        g.restore();
+        // coriandoli, stelline e note che salgono; piu' vivaci sul battito
+        const dt = Math.min(0.05, Math.max(0.001, t - (parts.t || t))); parts.t = t;
+        if (parts.length < 55 && Math.random() < 0.5 + 0.8 * pulse) parts.push({ x: Math.random() * W, y: H * (0.9 + Math.random() * 0.15), v: 25 + Math.random() * 60, w: (Math.random() - 0.5) * 30, r: 4 + Math.random() * 9, k: (Math.random() * 4) | 0, c: [sp0[1], sp0[2], sp0[3], [255, 255, 255]][(Math.random() * 4) | 0], ph: Math.random() * 6.3, life: 1 });
+        for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.y -= p.v * (1 + pulse * 1.2) * dt; p.x += (p.w + Math.sin(t * 2 + p.ph) * 14) * dt; p.life -= dt * 0.12; if (p.y < -20 || p.life <= 0) { parts.splice(i, 1); continue; }
+          g.save(); g.globalAlpha = Math.min(1, p.life * 2) * (0.45 + 0.4 * Math.abs(Math.sin(t * 3 + p.ph))); g.translate(p.x, p.y); g.rotate(t * 1.5 + p.ph); g.fillStyle = css(p.c); g.shadowColor = css(p.c); g.shadowBlur = 8;
+          if (p.k === 0) g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); else if (p.k === 1) { g.beginPath(); for (let k = 0; k < 8; k++) { const an = Math.PI * k / 4, rr = k % 2 ? p.r * 0.3 : p.r; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.closePath(); g.fill(); } else if (p.k === 2) { g.beginPath(); g.arc(0, 0, p.r / 2, 0, 7); g.fill(); } else { g.font = 'bold ' + Math.round(p.r * 2.2) + 'px sans-serif'; g.fillText('\u266A', -p.r / 2, p.r / 2); }
+          g.restore(); }
+        // bordi scuri morbidi: concentrano lo sguardo sul ballerino e rendono leggibili i punteggi
+        const vg2 = g.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, Math.hypot(W, H) * 0.62); vg2.addColorStop(0, 'rgba(8,4,24,0)'); vg2.addColorStop(1, 'rgba(8,4,24,0.5)'); g.fillStyle = vg2; g.fillRect(0, 0, W, H);
       } else scene(g, W, H, opts.scene, t, ph, pulse, bpm);
       if (!a.video || !a.mask) return;
       vg.drawImage(a.video, 0, 0, W, H);

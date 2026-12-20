@@ -102,6 +102,7 @@
     choreo = await MoveStore.get(id); if (!choreo) throw new Error('Non trovo questa coreografia.');
     const blob = await MoveStore.getAudio(id); if (!blob) throw new Error('Per questa coreografia manca il video: riaprila nell\'editor e salvala di nuovo con il video.');
     try { const bb = await MoveStore.getBg(id); if (bb) { const u = URL.createObjectURL(bb); if (/^video/.test(bb.type)) { const v = document.createElement('video'); v.src = u; v.loop = true; v.muted = true; v.playsInline = true; bgEl = v; } else { const im = new Image(); im.src = u; bgEl = im; } } } catch (e) {}
+    if (!bgEl) { try { const im = new Image(); im.src = 'bg/corridoio.jpg'; await im.decode(); bgEl = im; } catch (e) {} } // sfondo predefinito: il corridoio
     try { poses = await MoveStore.getPose(id); mask = await MoveStore.getMask(id); } catch (e) {}
     vid.src = URL.createObjectURL(blob); vid.load();
     await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error('Non riesco a leggere il video.')); });
@@ -354,7 +355,7 @@
     const opts = (choreo.fx && typeof choreo.fx === 'object') ? choreo.fx : { scene: '0:0', mirror: true, glow: true };
     if (mask) {
       if (!fxr) fxr = MoveFx.create(stage);
-      fxr.draw({ bg: bgEl, video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR }) });
+      fxr.draw({ bg: bgEl, video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR, bg: bgEl ? 1 : 0 }) });
     } else {
       const W = stage.width, H = stage.height; sg.save(); if (MIRROR) { sg.translate(W, 0); sg.scale(-1, 1); } sg.drawImage(vid, 0, 0, W, H); sg.restore();
     }
