@@ -84,6 +84,7 @@
 <script src="score.js"></script>
 <script src="sfx.js"></script>
 <script src="jstyles.js"></script>
+<script src="flow.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -92,7 +93,7 @@
   const vid = $('vid'), stage = $('stage'), sg = stage.getContext('2d');
   let bgEl = null, choreo = null, mask = null, poses = null, fxr = null, moves = [], players = [], room = null, state = 'loading', playT0 = 0, bestSong = null;
   const sync = { perf: 0, vt: 0 }; // legame tra orologio del computer e tempo del video
-  const SENS = 3, WIN = MoveScore.WIN; // soglia colpo e finestra (secondi) intorno a ogni mossa
+  let FLOWDIR = true; const SENS = 3, WIN = MoveScore.WIN; // soglia colpo e finestra (secondi) intorno a ogni mossa
 
   // ---------- caricamento ----------
   async function load() {
@@ -109,7 +110,9 @@
     for (let i = 0, s = 0; i < moves.length; i++) { if (i === moves.length - 1 || moves[i + 1].t - moves[i].t >= 0.4) { if (i - s + 1 >= 3) for (let k = s; k <= i; k++) moves[k].chain = true; s = i + 1; } }
     $('title').innerHTML = esc(choreo.title) + '<small>' + esc(choreo.artist || '') + '</small>';
     try { bestSong = (JSON.parse(localStorage.getItem('mb_best') || '{}')[id]) || null; } catch (e) {}
-    MIRROR = !(choreo.fx && choreo.fx.mirror === false); makePictos();
+    MIRROR = !(choreo.fx && choreo.fx.mirror === false);
+    try { const hi = handInfo().arms, W = hi === 'both' ? [15, 16] : hi === 'left' ? [15] : [16], R = MoveFlow.refDirections(poses, moves, W); moves.forEach((m, i) => (m.ref = R[i])); } catch (e) {}
+    makePictos();
     try { const ic = await MoveStore.getIcons(id); if (ic) await useIcons(ic); } catch (e) {}
   }
 
@@ -123,7 +126,7 @@
     for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) }); }
     $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-8 = colpo' : '';
     let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
-    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: onRoomPlayers, onSamples: (pid, b) => { const p = players.find((x) => x.id === pid); if (!p || p.gone) return; const now = performance.now(); for (const s of b.s) { const tt = now - (b.e - s[0]); p.tr.feed(tt, s[1], s[2], s[3]); (p.eh = p.eh || []).push([videoTimeAt(tt - p.lat), p.tr.e]); } if (p.eh && p.eh.length > 400) p.eh.splice(0, p.eh.length - 300); } }); } catch (e) { $('keys').textContent = e.message; } }
+    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: onRoomPlayers, onSamples: handleSamples }); } catch (e) { $('keys').textContent = e.message; } }
     renderFlags(); renderMeter();
   }
   // chi si scollega esce dallo schermo ma resta in classifica; chi entra dopo parte da 0 punti e gioca
@@ -157,30 +160,36 @@
   function setQ() { stage.width = QHD ? 1280 : 768; stage.height = QHD ? 720 : 432; fxr = null; }
   function toast(t) { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);background:#000a;padding:1vh 2vw;border-radius:999px;font-weight:800;z-index:9;font-size:max(14px,2.4vh)'; document.body.appendChild(e); } e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => (e.style.opacity = 0), 1600); }
   function videoTimeAt(perfT) { return vid.currentTime - (performance.now() - perfT) / 1000 * (vid.playbackRate || 1); } // letto al momento del colpo, non all'ultimo fotogramma
+  function handleSamples(pid, b) { const p = players.find((x) => x.id === pid); if (!p || p.gone) return; const now = performance.now(); for (const s of b.s) { const tt = now - (b.e - s[0]); p.tr.feed(tt, s[1], s[2], s[3]); (p.eh = p.eh || []).push([videoTimeAt(tt - p.lat), p.tr.e]); if (s.length > 4) { (p.vh = p.vh || []).push([videoTimeAt(tt - p.lat), s[4]]); } } if (p.eh && p.eh.length > 400) p.eh.splice(0, p.eh.length - 300); if (p.vh && p.vh.length > 400) p.vh.splice(0, p.vh.length - 300); }
   function onHit(p, perfT, strength) {
     if (state !== 'play' || p.gone) return;
     const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
-    // anti-scossone: se in 1 secondo arrivano molti piu' colpi delle mosse previste in quel punto, i colpi in piu' sono scossoni a caso: nessun punto e penale doppia
+    // picchi piccoli rispetto alla forza abituale di questo giocatore (ultimi 4 s) sono movimento di accompagnamento: non contano ne' costano
+    const pk = (p.pk = (p.pk || []).filter((x) => x[0] > tp - 4)); pk.push([tp, strength]); let pmax = 0; for (const x of pk) if (x[1] > pmax) pmax = x[1];
+    if (pk.length > 6 && strength < pmax * 0.4) return;
+    // anti-scossone: se in 1 secondo arrivano molti piu' colpi delle mosse previste in quel punto, i colpi in piu' sono scossoni a caso (oltre 7 al secondo nessuno umano balla cosi'): nessun punto e penale doppia
     const rec = (p.recent = (p.recent || []).filter((x) => x > tp - 1)); rec.push(tp);
     let nearby = 0; for (const mm of moves) if (Math.abs(mm.t - tp) <= 0.5) nearby++;
-    if (rec.length > nearby * 1.5 + 2) { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); p.run.penalize(2); p.target = p.run.score; return; }
+    if (rec.length > Math.min(7, nearby * 2 + 2)) { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); p.run.penalize(2); p.target = p.run.score; return; }
     let best = null, bd = 9;
     for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
-    // colpo a vuoto: i primi 2 ogni 3 secondi sono gratis (chi balla muove il telefono anche tra una mossa e l'altra), poi costano punti
-    const stray = () => { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); if (L.length > 2) { p.run.penalize(); p.target = p.run.score; } };
+    // colpo a vuoto: i primi 8 ogni 3 secondi sono gratis (chi balla muove il telefono anche tra una mossa e l'altra), poi costano punti
+    const stray = () => { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); if (L.length > 8) { p.run.penalize(); p.target = p.run.score; } };
     if (!best || bd > WIN) { stray(); return; }
-    if (best.fin && best.fin[p.id]) { stray(); return; }
+    if (best.fin && best.fin[p.id]) return; // picco in piu' dopo che la mossa e' gia' giudicata: e' il gesto che continua, non costa niente
     const ts = MoveScore.timing(bd), k = Math.max(0, Math.min(1, strength / (SENS * 3)));
     let acc = ts * (0.7 + 0.3 * k); if (best.g && k < 0.5) acc *= 0.7;
     const slot = best.slots || (best.slots = {});
-    if (p.id in slot) stray(); // secondo colpo sulla stessa mossa: vale solo il migliore
+    // secondo picco sulla stessa mossa (es. la discesa dopo la salita): vale solo il migliore, senza penale
     if (!(p.id in slot) || acc > slot[p.id].acc) slot[p.id] = { acc };
-    if (acc >= 85) finalize(p, best);
+    // le mosse su/giu' aspettano la fine del gesto (la discesa dopo la salita) per controllare la direzione; le altre si giudicano subito
+    if (acc >= 85 && !(FLOWDIR && best.ref && best.ref.dir !== 'any' && p.vh && p.vh.length)) finalize(p, best);
   }
   function finalize(p, m) {
     m.fin = m.fin || {}; if (m.fin[p.id]) return; m.fin[p.id] = 1;
     let acc = (m.slots && m.slots[p.id]) ? m.slots[p.id].acc : 0;
     if (!acc && m.chain && p.eh) { let mx = 0; for (const h of p.eh) if (Math.abs(h[0] - m.t) <= 0.12 && h[1] > mx) mx = h[1]; if (mx >= SENS * 0.9) acc = 40; } // energia senza colpo netto: "BENE" basso
+    if (acc > 0 && FLOWDIR && m.ref && m.ref.dir !== 'any') { const f = MoveFlow.factor(m.ref, p.vh && p.vh.length ? MoveFlow.playerDir(p.vh, m.t) : { dir: 'none' }); acc *= f; }
     const r = p.run.add(m.i, acc);
     showJudge(p, r); p.target = p.run.score;
     if (room && room.buzz && (r.gold ? !r.miss : (r.key === 'PERFETTO' || r.key === 'SUPER'))) { try { room.buzz(p.id, r.gold ? 90 : 35); } catch (e) {} } // il telefono vibra sui colpi riusciti
@@ -391,6 +400,7 @@
   $('againBtn').addEventListener('click', () => location.reload()); $('homeBtn').addEventListener('click', () => (location.href = 'home.html#songs'));
   document.addEventListener('keydown', (e) => {
     if (e.key === '[' || e.key === ']') { AV = Math.max(-300, Math.min(500, AV + (e.key === ']' ? 10 : -10))); try { localStorage.setItem('mb_av', AV); } catch (x) {} toast('Ritardo TV: ' + AV + ' ms  ( [ meno · ] più )'); }
+    else if (e.key === 'd' || e.key === 'D') { FLOWDIR = !FLOWDIR; toast(FLOWDIR ? 'Controllo su/giu: acceso' : 'Controllo su/giu: spento'); }
     else if (e.key === 'm' || e.key === 'M') toast(MoveSfx.toggleMute() ? 'Suoni spenti' : 'Suoni accesi');
     else if (e.key === '-' || e.key === '+') toast('Volume ' + Math.round(MoveSfx.setVol((+localStorage.getItem('mb_vol') || 0.7) + (e.key === '+' ? 0.1 : -0.1)) * 100) + '%');
     else if (e.key === 'q' || e.key === 'Q') { QHD = !QHD; try { localStorage.setItem('mb_q', QHD ? 'hd' : 'std'); } catch (x) {} setQ(); toast(QHD ? 'Qualità alta' : 'Qualità normale (più leggera)'); }
@@ -403,11 +413,11 @@
   (async function () {
     try {
       await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setQ(); MoveJudge.preload(MoveJudge.get()); setupPlayers(); requestAnimationFrame(frame);
-      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità · M = muto · + - = volume · J = stile giudizi';
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità · D = controllo su/giù · M = muto · + - = volume · J = stile giudizi';
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
-  window.__mbGame = { pic: (i) => PIC[i] && PIC[i].toDataURL(), dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
+  window.__mbGame = { pic: (i) => PIC[i] && PIC[i].toDataURL(), dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, samples: (i, b) => handleSamples(players[i].id, b), now: () => performance.now(), hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
 })();
 </script>
 </body>

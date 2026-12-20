@@ -96,6 +96,7 @@
     keepAwake();
   }
 
+  let grav = null; const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent); // su iPhone il segno della gravita' e' opposto
   function r2(x) { return Math.round(x * 100) / 100; }
 
   function startSensors() {
@@ -113,7 +114,11 @@
         gravity = [gravity[0] * 0.92 + gx * 0.08, gravity[1] * 0.92 + gy * 0.08, gravity[2] * 0.92 + gz * 0.08];
         ax = gx - gravity[0]; ay = gy - gravity[1]; az = gz - gravity[2];
       }
-      buf.push([Math.round(now), r2(ax), r2(ay), r2(az)]);
+      // direzione "su": la gravita' (filtrata) dice dov'e' l'alto; av = accelerazione lungo l'alto (positiva = mano che sale)
+      const gi = e.accelerationIncludingGravity;
+      if (gi && gi.x != null) { const k = grav ? 0.08 : 1; grav = grav ? [grav[0] * (1 - k) + gi.x * k, grav[1] * (1 - k) + gi.y * k, grav[2] * (1 - k) + gi.z * k] : [gi.x, gi.y, gi.z]; }
+      let av = 0; if (grav) { const gn = Math.hypot(grav[0], grav[1], grav[2]) || 1, sg = IOS ? -1 : 1; av = sg * (ax * grav[0] + ay * grav[1] + az * grav[2]) / gn; }
+      buf.push([Math.round(now), r2(ax), r2(ay), r2(az), r2(av)]);
       if (buf.length > 12) buf.shift();
 
       const mag = Math.sqrt(ax * ax + ay * ay + az * az);
