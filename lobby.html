@@ -89,6 +89,8 @@
 <script src="motion.js"></script>
 <script src="sfx.js"></script>
 <script>
+// Aperta da sola (segnalibro/scheda vecchia) → si parte sempre dal menu principale
+(function () { try { var fromSite = /\/(home|game|editor|test)\.html/.test(document.referrer) || sessionStorage.getItem('mb_in') === '1'; if (!/[?#]/.test(location.href) && !fromSite) { location.replace('home.html'); return; } sessionStorage.setItem('mb_in', '1'); } catch (e) {} })();
 (function () {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
