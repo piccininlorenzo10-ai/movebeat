@@ -196,7 +196,7 @@
     try { sessionStorage.setItem('mb_players', JSON.stringify(pl)); } catch (e) {}
     location.href = 'game.html?song=' + encodeURIComponent(SONG_ID || '');
   }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html#menu'; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html'; });
 
   // ---- arena: cerchi che si chiudono a tempo
   const cv = $('arena'), g = cv.getContext('2d'); const sparks = [];
