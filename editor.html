@@ -166,6 +166,25 @@
       <button id="clear" class="danger" style="margin-top:18px">Cancella tutte le mosse</button>
     </div>
 
+      <details><summary>Intro e testo della canzone</summary>
+        <div class="row">
+          <label>Fine dell'intro (secondi)
+            <input id="introEnd" type="number" min="0" step="0.1" placeholder="automatico">
+          </label>
+          <span class="count"><span class="n" id="introInfo"></span></span>
+        </div>
+        <p class="hint">L'intro e' la parte all'inizio senza mosse: si vedono titolo e giocatori e non si perdono punti. Lasciandolo vuoto finisce da solo poco prima della prima mossa.</p>
+        <label style="display:block;margin-top:10px">Testo della canzone (una riga per verso; con i tempi tipo <code>[00:12.50] parole</code>)
+          <textarea id="lyr" rows="7" style="width:100%" placeholder="Incolla qui il testo. Se non ha i tempi, usa &quot;Sincronizza ascoltando&quot;."></textarea>
+        </label>
+        <div class="row">
+          <button id="lySync">Sincronizza ascoltando</button>
+          <button id="lyMark" disabled>Segna la riga (Invio)</button>
+          <button id="lyClr" class="danger">Cancella il testo</button>
+          <span class="count"><span class="n" id="lyInfo"></span></span>
+        </div>
+        <div id="lyNow" style="margin-top:8px;font-weight:800;min-height:1.4em"></div>
+      </details>
       <details><summary>Icone delle mosse (omini fatti con la tua IA)</summary>
       <div class="hint">Le icone in basso durante il ballo di solito le disegna il gioco da solo. Se vuoi omini identici ai tuoi (fatti con la tua IA), fai cosi: <b>1.</b> premi "Esporta le mosse": scarica poche immagini leggere con un fotogramma per ogni mossa, numerato, e un file di testo con le istruzioni. <b>2.</b> Dai tutto alla tua IA e fatti fare un omino per ogni numero (sfondo trasparente, file chiamati <b>1.png, 2.png, 3.png...</b>). <b>3.</b> Premi "Carica gli omini" e scegli tutti i file insieme. Le mosse senza omino usano il disegno automatico. Poi salva la coreografia. Nulla viene caricato su internet.</div>
       <div class="row">
@@ -222,6 +241,7 @@
 </div>
 
 <script src="score.js"></script>
+<script src="lyrics.js"></script>
 <script src="store.js"></script>
 <script src="backup.js"></script>
 <script src="beats.js"></script>
@@ -341,7 +361,7 @@
   // ---------------- mosse ----------------
   function sortMoves() { S.moves.sort((a, b) => a.t - b.t); }
   function lvUpdate() { if (!$('lvInfo')) return; const d = MoveScore.difficultyInfo(S.moves, S.duration, S.poses), man = +$('level').value; $('lvInfo').textContent = 'Proposta: ' + d.name + ' (' + d.perMin + ' mosse al minuto)' + (man ? ' - scelta tua: ' + MoveScore.LEVELS[man] : ''); }
-  function counts() {
+  function counts() { try { introUpdate(); } catch (e) {}
     lvUpdate();
     const g = S.moves.filter((m) => m.g).length;
     const n = S.moves.length - g; $('nN').textContent = n + (n === 1 ? ' mossa' : ' mosse'); $('nG').textContent = g + " d'oro";
@@ -696,7 +716,7 @@
       id: S.id || MoveStore.newId(),
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
-      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value, level: +$('level').value || 0, levelAuto: MoveScore.difficulty(S.moves, S.duration, S.poses),
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value, introEnd: (parseFloat($('introEnd').value) > 0 ? +parseFloat($('introEnd').value).toFixed(2) : 0), lyrics: $('lyr').value.trim(), level: +$('level').value || 0, levelAuto: MoveScore.difficulty(S.moves, S.duration, S.poses),
       hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
@@ -774,11 +794,29 @@
   function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function safeName(s) { return (s || 'coreografia').replace(/[^A-Za-z0-9 _.-]/g, '').trim().replace(/\s+/g, '-') || 'coreografia'; }
 
+  // ---- intro e testo della canzone ----
+  function introUpdate() { const f = S.moves.length ? Math.min(...S.moves.map((m) => m.t)) : 0, v = parseFloat($('introEnd').value); $('introInfo').textContent = 'Prima mossa a ' + f.toFixed(1) + ' s' + (v > 0 ? ' · intro fino a ' + v.toFixed(1) + ' s' : ' · intro automatico'); }
+  function lyUpdate() { const n = MoveLyrics.parse($('lyr').value).length, tot = $('lyr').value.split(/\n/).filter((l) => l.trim()).length; $('lyInfo').textContent = n ? n + ' righe con i tempi' : (tot ? tot + ' righe senza tempi' : 'nessun testo'); }
+  $('introEnd').addEventListener('input', introUpdate); $('lyr').addEventListener('input', lyUpdate);
+  $('lyClr').addEventListener('click', () => { if (!$('lyr').value.trim() || confirm('Cancellare il testo?')) { $('lyr').value = ''; lyUpdate(); } });
+  const LY = { on: false, lines: [], i: 0, out: [] };
+  function lyShow() { $('lyNow').textContent = LY.on ? (LY.i < LY.lines.length ? 'Prossima: ' + LY.lines[LY.i] : 'Finito! Controlla il testo qui sopra.') : ''; }
+  function lyStop() { LY.on = false; $('lyMark').disabled = true; $('lySync').textContent = 'Sincronizza ascoltando'; au.pause(); if (LY.out.length) { $('lyr').value = LY.out.join('\n'); lyUpdate(); } lyShow(); }
+  $('lySync').addEventListener('click', () => {
+    if (LY.on) { lyStop(); return; }
+    const lines = $('lyr').value.split(/\n/).map((l) => l.replace(/\[[^\]]*\]/g, '').trim()).filter((l) => l);
+    if (!lines.length) { say('Scrivi prima il testo della canzone.', 'err'); return; }
+    if (!S.audioBlob) { say('Serve la canzone o il video caricati per sincronizzare.', 'err'); return; }
+    LY.on = true; LY.lines = lines; LY.i = 0; LY.out = []; $('lyMark').disabled = false; $('lySync').textContent = 'Ferma'; au.currentTime = 0; au.play(); lyShow();
+  });
+  function lyMark() { if (!LY.on) return; if (LY.i < LY.lines.length) { LY.out.push(MoveLyrics.fmt(au.currentTime) + ' ' + LY.lines[LY.i]); LY.i++; } lyShow(); if (LY.i >= LY.lines.length) lyStop(); }
+  $('lyMark').addEventListener('click', lyMark);
+  document.addEventListener('keydown', (ev) => { if (LY.on && ev.key === 'Enter') { ev.preventDefault(); lyMark(); } });
   async function openChoreo(id) {
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false; S.icons = (await MoveStore.getIcons(c.id)) || {}; icUpdate();
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    $('hand').value = c.hand || 'right'; $('level').value = String(c.level || 0); lvUpdate(); S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
+    $('introEnd').value = c.introEnd || ''; $('lyr').value = c.lyrics || ''; lyUpdate(); introUpdate(); $('hand').value = c.hand || 'right'; $('level').value = String(c.level || 0); lvUpdate(); S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

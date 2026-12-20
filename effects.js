@@ -97,12 +97,36 @@
     const pc = mk(W, H), pg = pc.getContext('2d');
     let last = { idx: -1, alpha: null, mask: null, box: null };
 
+    // Pulizia della maschera: niente buchi/lampeggi dentro il ballerino, così non si vede mai lo sfondo vero del video
+    function cleanMask(mask, idx, n) {
+      const w = mask.w, h = mask.h, N = w * h, D = mask.data, o0 = idx * N, op = Math.max(0, idx - 1) * N, on = Math.min(n - 1, idx + 1) * N;
+      const a = new Uint8Array(N), b = new Uint8Array(N), c = new Uint8Array(N);
+      for (let i = 0; i < N; i++) { const v = D[o0 + i], p = D[op + i] * 0.86, q = D[on + i] * 0.86; a[i] = v > p ? (v > q ? v : q) : (p > q ? p : q); }
+      const R = 2; // chiusura morfologica (dilata poi erodi) per saldare fessure sottili
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -R; k <= R; k++) { const xx = x + k; if (xx >= 0 && xx < w && a[y * w + xx] > m) m = a[y * w + xx]; } b[y * w + x] = m; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -R; k <= R; k++) { const yy = y + k; if (yy >= 0 && yy < h && b[yy * w + x] > m) m = b[yy * w + x]; } c[y * w + x] = m; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 255; for (let k = -R; k <= R; k++) { const xx = x + k; const v = xx >= 0 && xx < w ? c[y * w + xx] : 0; if (v < m) m = v; } b[y * w + x] = m; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 255; for (let k = -R; k <= R; k++) { const yy = y + k; const v = yy >= 0 && yy < h ? b[yy * w + x] : 0; if (v < m) m = v; } c[y * w + x] = m; }
+      for (let i = 0; i < N; i++) if (c[i] < a[i]) c[i] = a[i]; // la chiusura non toglie mai pezzi di persona
+      // buchi piccoli e chiusi (non collegati al bordo) = ancora persona
+      const THR = 110, lab = new Int32Array(N), st = [], maxHole = Math.round(N * 0.006);
+      let L = 0;
+      for (let s0 = 0; s0 < N; s0++) {
+        if (lab[s0] || c[s0] >= THR) continue;
+        L++; let cnt = 0, border = false; st.length = 0; st.push(s0); lab[s0] = L; const mem = [];
+        while (st.length) { const p = st.pop(); mem.push(p); cnt++; const x = p % w, y = (p / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
+          if (x > 0 && !lab[p - 1] && c[p - 1] < THR) { lab[p - 1] = L; st.push(p - 1); } if (x < w - 1 && !lab[p + 1] && c[p + 1] < THR) { lab[p + 1] = L; st.push(p + 1); }
+          if (y > 0 && !lab[p - w] && c[p - w] < THR) { lab[p - w] = L; st.push(p - w); } if (y < h - 1 && !lab[p + w] && c[p + w] < THR) { lab[p + w] = L; st.push(p + w); } }
+        if (!border && cnt <= maxHole) for (const p of mem) c[p] = 255;
+      }
+      return c;
+    }
     function maskAlpha(mask, t) {
       const n = Math.floor(mask.data.length / (mask.w * mask.h)), idx = Math.max(0, Math.min(n - 1, Math.round(t / mask.step)));
       if (last.idx === idx && last.mask === mask) return last;
       if (mS.width !== mask.w) { mS.width = mask.w; mS.height = mask.h; }
-      const im = mSg.createImageData(mask.w, mask.h), off = idx * mask.w * mask.h;
-      for (let i = 0; i < mask.w * mask.h; i++) { const q = i * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = 255; im.data[q + 3] = mask.data[off + i]; }
+      const im = mSg.createImageData(mask.w, mask.h), pm = cleanMask(mask, idx, n);
+      for (let i = 0; i < mask.w * mask.h; i++) { const q = i * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = 255; im.data[q + 3] = pm[i]; }
       mSg.putImageData(im, 0, 0);
       mBg.clearRect(0, 0, W, H); mBg.imageSmoothingEnabled = true; mBg.imageSmoothingQuality = 'high'; mBg.filter = 'blur(1.2px)'; mBg.drawImage(mS, 0, 0, W, H); mBg.filter = 'none';
       const d = mBg.getImageData(0, 0, W, H).data, a = new Uint8ClampedArray(W * H); let x0 = W, x1 = 0, y0 = H, y1 = 0;
