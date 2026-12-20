@@ -119,12 +119,12 @@
   const players = new Map(); let room = null;
   const COLS = ['#ff4fa3', '#3fc7ff', '#ffd23f', '#9bea3a'];
   let SAVED = {}; try { SAVED = JSON.parse(sessionStorage.getItem('mb_lat') || '{}'); } catch (e) {}
-  function newP(p) { const sv = SAVED[p.id]; return { id: p.id, name: p.name, color: p.color, tr: null, offs: [], lat: sv || 0, calibrated: !!sv, hits: 0, rank: sv ? 'Gia scaldato' : '', status: sv ? 'Pronto' : 'Collegato', popAt: 0 }; }
+  function newP(p) { const sv = SAVED[p.id]; return { id: p.id, name: p.name, color: p.color, style: p.style || '', tr: null, offs: [], lat: sv || 0, calibrated: !!sv, hits: 0, rank: sv ? 'Gia scaldato' : '', status: sv ? 'Pronto' : 'Collegato', popAt: 0 }; }
   function sync(list) {
     const ids = new Set(list.map((p) => p.id)); for (const id of [...players.keys()]) if (!ids.has(id)) players.delete(id);
     for (const p of list) {
       if (!players.has(p.id)) { const s = newP(p); s.tr = MoveMotion.tracker({ sens: 3, onPeak: (t) => onHit(s, t) }); players.set(p.id, s); try { MoveSfx.join(); } catch (e) {} }
-      else Object.assign(players.get(p.id), { name: p.name, color: p.color });
+      else Object.assign(players.get(p.id), { name: p.name, color: p.color, style: p.style || '' });
     }
     renderFlags(true); phaseUpdate();
   }
@@ -192,11 +192,11 @@
     try { const o = {}; for (const p of players.values()) if (p.calibrated) o[p.id] = p.lat; sessionStorage.setItem('mb_lat', JSON.stringify(o)); } catch (e) {}
   }
   function go() {
-    const pl = [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, lat: p.lat }));
+    const pl = [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, style: p.style || '', lat: p.lat }));
     try { sessionStorage.setItem('mb_players', JSON.stringify(pl)); } catch (e) {}
     location.href = 'game.html?song=' + encodeURIComponent(SONG_ID || '');
   }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html'; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !actBtn.hidden) actBtn.click(); else if (e.key === 'Escape') location.href = 'home.html#menu'; });
 
   // ---- arena: cerchi che si chiudono a tempo
   const cv = $('arena'), g = cv.getContext('2d'); const sparks = [];

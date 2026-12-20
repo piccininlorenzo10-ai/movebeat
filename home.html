@@ -67,9 +67,6 @@
   .j-X { color:#ff5a5a; } .j-OK { color:#46c8ff; } .j-BENE { color:#7dff7a; } .j-SUPER { color:#ff4fd8; } .j-PERFETTO { color:var(--gold); } .j-ORO { color:var(--gold); text-shadow:0 0 10px #ffb400; }
   .big13 { font-size:min(6vw,9vh); font-weight:900; font-style:italic; color:var(--gold); text-shadow:0 .5vh 0 #7a5a00; }
   .toast { position:fixed; left:50%; bottom:6vh; transform:translateX(-50%); background:#0a0226f0; border:2px solid var(--pink); border-radius:2vh; padding:1.6vh 2.4vw; font-size:min(2vw,2.6vh); display:none; z-index:9; max-width:80vw; text-align:center; }
-  #jsRow { position:absolute; left:3vw; right:3vw; bottom:7.5vh; display:flex; align-items:center; gap:1.2vw; }
-  #jsRow > span { font-weight:800; font-size:max(1.2vw,13px); opacity:.85; white-space:nowrap; }
-  #jsChips { display:flex; gap:.6vw; overflow-x:auto; padding:.4vh .3vw; }
   .jchip { flex:none; width:6.4vw; min-width:70px; height:6vh; display:flex; align-items:center; justify-content:center; background:#ffffff14; border:2px solid #ffffff2a; border-radius:1vh; cursor:pointer; backdrop-filter:blur(6px); color:#fff; font:700 max(.9vw,11px) system-ui; }
   .jchip img { max-width:90%; max-height:90%; object-fit:contain; }
   .jchip.on { border-color:var(--gold,#ffd34d); background:#ffffff30; box-shadow:0 0 1.5vh #ffd34d88; }
@@ -102,7 +99,6 @@
     <div class="best"><div class="art">Miglior punteggio</div><div class="pts" id="iBest">&ndash;</div><div class="stars" id="iStars"></div></div>
     <button class="play" id="playBtn">Balla!</button>
   </div>
-  <div id="jsRow"><span>Stile dei giudizi</span><div id="jsChips"></div></div>
   <div class="hint"><kbd>&larr;</kbd><kbd>&rarr;</kbd> per scorrere &middot; <kbd>Invio</kbd> per ballare &middot; <kbd>Esc</kbd> indietro</div>
 </section>
 
@@ -122,6 +118,7 @@
 <script src="effects.js"></script>
 <script>
 (function () {
+  if (!location.hash) { location.replace('lobby.html'); return; }
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let screen = 'home', songs = [], idx = 0, menuIdx = 0;
@@ -201,9 +198,6 @@
   window.__mbHome = { go, sel, songs: () => songs };
 })();
 
-  (function () { const box = document.getElementById('jsChips'); if (!box || typeof MoveJudge === 'undefined') return;
-    function draw() { box.innerHTML = ''; const cur = MoveJudge.get(); for (const s of MoveJudge.STYLES) { const d = document.createElement('div'); d.className = 'jchip' + (s.id === cur ? ' on' : ''); d.title = s.name; const u = MoveJudge.url('PERFETTO', s.id) || (s.has.length ? null : null); if (u) { const im = new Image(); im.src = u; im.alt = s.name; d.appendChild(im); } else d.textContent = s.name; d.onclick = () => { MoveJudge.set(s.id); try { MoveSfx.select(); } catch (e) {} draw(); }; box.appendChild(d); } }
-    draw(); })();
 </script>
 </body>
 </html>

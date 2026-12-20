@@ -118,8 +118,9 @@
   }
 
   // ---------- giocatori ----------
-  function mkPlayer(p) { return { id: p.id, name: p.name || 'Giocatore', color: p.color || '#ff4fa3', lat: p.lat || 0, run: null, shown: 0, tr: null, el: null }; }
+  function mkPlayer(p) { return { id: p.id, name: p.name || 'Giocatore', color: p.color || '#ff4fa3', style: p.style || '', lat: p.lat || 0, run: null, shown: 0, tr: null, el: null }; }
   function setupPlayers() {
+    try { (JSON.parse(sessionStorage.getItem('mb_players') || '[]')).forEach((x) => x.style && MoveJudge.preload(x.style)); } catch (e) {}
     let list = []; try { list = JSON.parse(sessionStorage.getItem('mb_players') || '[]'); } catch (e) {}
     const kb = !list.length;
     if (kb) list = [{ id: 'kb1', name: 'Tastiera', color: '#ff4fa3', lat: 0 }];
@@ -135,10 +136,11 @@
     if (state === 'loading' || state === 'end') return;
     const ids = new Set(list.map((x) => x.id)); let changed = false;
     for (const p of players) { const gone = !ids.has(p.id); if (gone !== !!p.gone) { p.gone = gone; changed = true; } }
+    for (const x of list) { const q = players.find((p) => p.id === x.id); if (q && x.style && q.style !== x.style) { q.style = x.style; try { MoveJudge.preload(x.style); } catch (e) {} } }
     for (const x of list) {
       if (players.filter((q) => !q.gone).length >= 8 || players.some((p) => p.id === x.id)) continue;
       const known = players.filter((p) => p.lat).map((p) => p.lat), lat = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : 0;
-      const p = mkPlayer({ id: x.id, name: x.name, color: x.color, lat });
+      const p = mkPlayer({ id: x.id, name: x.name, color: x.color, style: x.style, lat });
       p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) });
       players.push(p); changed = true;
     }
@@ -200,7 +202,7 @@
     const el = p.el.querySelector('.judge'); let key = r.key, txt = r.key;
     if (r.gold) { key = r.miss ? 'XORO' : 'ORO'; txt = r.miss ? 'X' : 'YEAH!'; }
     try { MoveSfx.judge(r.key, r.gold, r.miss); } catch (e) {}
-    const u = MoveJudge.url(key);
+    const u = MoveJudge.url(key, p.style || undefined);
     el.className = 'judge j-' + key + (u ? ' pic' : ''); el.textContent = '';
     if (u) { const im = new Image(); im.src = u; im.alt = txt; im.onerror = () => { el.classList.remove('pic'); el.textContent = txt; }; if (key === 'XORO') im.style.filter = 'grayscale(.7) brightness(.8)'; el.appendChild(im); } else el.textContent = txt;
     void el.offsetWidth; el.classList.add('go');

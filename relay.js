@@ -55,7 +55,7 @@
     d.ref(root + '/players').on('value', (s) => {
       const v = s.val() || {};
       lastList = Object.keys(v)
-        .map((id) => ({ id, name: String(v[id].name || 'Giocatore'), color: v[id].color || COLORS[0], t: v[id].t || 0 }))
+        .map((id) => ({ id, name: String(v[id].name || 'Giocatore'), color: v[id].color || COLORS[0], t: v[id].t || 0, style: String(v[id].style || '') }))
         .sort((a, b) => (a.t - b.t) || (a.id < b.id ? -1 : 1))
         .slice(0, MAX_PLAYERS);
       opts.onPlayers(lastList);
@@ -105,13 +105,14 @@
     const used = new Set(ids.map((i) => cur[i].color));
     const color = COLORS.find((c) => !used.has(c)) || COLORS[0];
     const name = String(opts.name || '').trim().slice(0, 16) || 'Giocatore';
+    let style = String(opts.style || '').slice(0, 20); // stile dei giudizi scelto da questo giocatore
 
     const meRef = d.ref(root + '/players').push();
     const pid = meRef.key;
     const motionRef = d.ref(root + '/motion/' + pid);
     const buzzRef = d.ref(root + '/buzz/' + pid);
     const register = () => {
-      meRef.set({ name, color, t: Date.now() });
+      meRef.set({ name, color, t: Date.now(), style });
       meRef.onDisconnect().remove();
       motionRef.onDisconnect().remove();
       buzzRef.onDisconnect().remove();
@@ -132,6 +133,7 @@
     return {
       pid, name, color,
       send(samples, e) { motionRef.set({ s: samples, e, n: ++n }); },
+      setStyle(id) { style = String(id || '').slice(0, 20); try { meRef.update({ style }); } catch (e) {} },
     };
   }
 

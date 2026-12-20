@@ -9,6 +9,7 @@
   * { box-sizing:border-box; }
   html,body { margin:0; min-height:100%; background:radial-gradient(circle at 50% 0%, #5a2bd1 0%, var(--bg) 60%) fixed; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; text-align:center; }
+  #jsel { width:100%; text-align:center; } .jlab { font-size:13px; opacity:.75; font-weight:700; margin-bottom:6px; } .jrow { display:flex; align-items:center; gap:10px; justify-content:center; } .jbox { flex:1; max-width:210px; min-height:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:rgba(255,255,255,.07); border-radius:16px; padding:8px; } #jpv { max-width:170px; max-height:64px; object-fit:contain; } #jname { font-weight:800; font-size:15px; }
   .col { display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:360px; }
   h1 { margin:0; font-size:36px; font-style:italic; letter-spacing:1px; text-shadow:0 3px 0 #0006; }
   h1 span { color:var(--pink); }
@@ -43,6 +44,7 @@
   <div class="badge" id="badge">&#9835;</div>
   <div id="name"></div>
   <div id="bar"><i id="barfill"></i></div>
+  <div id="jsel"><div class="jlab">Il tuo stile dei giudizi</div><div class="jrow"><button id="jprev" class="small">&#9664;</button><div class="jbox"><img id="jpv" alt=""><div id="jname"></div></div><button id="jnext" class="small">&#9654;</button></div></div>
   <div id="status">Collegato.</div>
   <p>Tieni lo schermo acceso e il telefono in mano. Per uscire chiudi la pagina.</p>
 </div>
@@ -50,6 +52,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="jstyles.js"></script>
 <script src="relay.js"></script>
 <script>
 (function () {
@@ -79,7 +82,7 @@
       const name = $('nick').value.trim();
       try { localStorage.setItem('mb-nick', name); } catch (e) {}
       me = await MoveRelay.join({
-        code: $('code').value, name,
+        code: $('code').value, name, style: MoveJudge.get(),
         onBuzz: (ms) => { if (navigator.vibrate) navigator.vibrate(ms); },
         onStatus: (on) => { connected = on; if (!on) { $('status').textContent = 'Connessione persa, riprovo...'; } },
       });
@@ -94,6 +97,14 @@
     $('play').style.display = 'flex';
     startSensors();
     keepAwake();
+    // scelta dello stile dei giudizi: vale solo per questo giocatore
+    (function () {
+      const st = MoveJudge.STYLES, keys = ['good', 'super', 'perfect']; let k = 0;
+      const show = () => { const cur = st.find((s) => s.id === MoveJudge.get()) || st[0], f = keys.filter((x) => cur.has.includes(x)); $('jname').textContent = cur.name; const im = $('jpv'); if (!f.length) { im.style.display = 'none'; return; } im.style.display = ''; im.src = 'judge/' + cur.id + '/' + f[k % f.length] + '.png'; };
+      const move = (d) => { const n = MoveJudge.next(d); try { me.setStyle(n); } catch (e) {} k = 0; show(); };
+      $('jprev').addEventListener('click', () => move(-1)); $('jnext').addEventListener('click', () => move(1));
+      setInterval(() => { k++; show(); }, 1100); show();
+    })();
   }
 
   let grav = null; const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent); // su iPhone il segno della gravita' e' opposto
