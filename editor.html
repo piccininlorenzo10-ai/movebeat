@@ -173,7 +173,7 @@
           </label>
           <span class="count"><span class="n" id="introInfo"></span></span>
         </div>
-        <p class="hint">L'intro e' la parte all'inizio senza mosse: si vedono titolo e giocatori e non si perdono punti. Lasciandolo vuoto finisce da solo poco prima della prima mossa.</p>
+        <p class="hint">L'intro e' la parte all'inizio senza mosse: si vede solo il video con lo sfondo, senza scritte, e non si fanno ne' si perdono punti; poco prima dell'inizio compaiono nomi, stelle e mosse. Lasciandolo vuoto finisce da solo poco prima della prima mossa.</p>
         <label style="display:block;margin-top:10px">Testo della canzone (una riga per verso; con i tempi tipo <code>[00:12.50] parole</code>)
           <textarea id="lyr" rows="7" style="width:100%" placeholder="Incolla qui il testo. Se non ha i tempi, usa &quot;Sincronizza ascoltando&quot;."></textarea>
         </label>
@@ -740,12 +740,35 @@
   const tkey = (t) => (Math.round(t * 1000) / 1000).toFixed(3);
   function icUpdate() { const n = S.moves.filter((m) => S.icons[tkey(m.t)]).length; $('icN').textContent = 'Icone: ' + n + ' di ' + S.moves.length; }
   const seekTo = (t) => new Promise((res) => { const f = () => { au.removeEventListener('seeked', f); res(); }; au.addEventListener('seeked', f); au.currentTime = Math.min(Math.max(0, t), (au.duration || t) - 0.05); setTimeout(res, 2500); });
+  // mosse con la stessa posa (e stesso movimento delle mani) = una sola icona: raggruppa le mosse uguali
+  function clusterMoves() {
+    const moves = S.moves.slice().sort((a, b) => a.t - b.t), J = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28], cl = [];
+    const feat = (t) => {
+      const P = poseAt(t), Q = poseAt(t + 0.14), O = poseAt(t - 0.14); if (!P || !Q || !O) return null;
+      const cx = (P[23][0] + P[24][0] + P[11][0] + P[12][0]) / 4, cy = (P[23][1] + P[24][1] + P[11][1] + P[12][1]) / 4;
+      const tl = Math.max(0.05, Math.hypot((P[11][0] + P[12][0]) / 2 - (P[23][0] + P[24][0]) / 2, (P[11][1] + P[12][1]) / 2 - (P[23][1] + P[24][1]) / 2));
+      const v = []; for (const j of J) v.push((P[j][0] - cx) / tl, (P[j][1] - cy) / tl);
+      const mv = []; for (const j of [15, 16, 27, 28]) mv.push((Q[j][0] - O[j][0]) / tl, (Q[j][1] - O[j][1]) / tl);
+      return { v, mv };
+    };
+    for (const m of moves) {
+      const f = feat(m.t); let hit = null;
+      if (f) for (const c of cl) {
+        if (!c.f || !!c.g !== !!m.g) continue;
+        let d = 0; for (let i = 0; i < f.v.length; i++) d += Math.hypot(f.v[i] - c.f.v[i], 0); d /= f.v.length / 2; // media sui punti
+        let dm = 0; for (let i = 0; i < f.mv.length; i++) dm += Math.abs(f.mv[i] - c.f.mv[i]); dm /= f.mv.length;
+        if (d / 2 < 0.14 && dm < 0.35) { hit = c; break; }
+      }
+      if (hit) hit.list.push(m); else cl.push({ f, g: m.g, list: [m] });
+    }
+    return cl.map((c) => c.list);
+  }
   async function exportForAI() {
     if (!S.moves.length) { say('Segna prima le mosse.', 'err'); return; }
     if (!S.isVideo || !au.videoWidth) { say('Serve il video della coreografia: caricalo o aprilo nell\'editor.', 'err'); return; }
     const was = au.currentTime, wasPaused = au.paused; au.pause();
-    const mirror = !(S.fx && S.fx.mirror === false), moves = S.moves.slice().sort((a, b) => a.t - b.t), C = 3, R = 3, CW = 420, CH = Math.round(CW * au.videoHeight / au.videoWidth) + 0;
-    let sheets = 0, names = [];
+    const mirror = !(S.fx && S.fx.mirror === false), groups = clusterMoves(), moves = groups.map((g) => g[0]), C = 3, R = 3, CW = 420, CH = Math.round(CW * au.videoHeight / au.videoWidth) + 0;
+    S.clu = { n: S.moves.length, groups: groups.map((g) => g.map((m) => m.t)) }; let sheets = 0, names = [];
     try {
       for (let s0 = 0; s0 < moves.length; s0 += C * R) {
         const cv = document.createElement('canvas'); cv.width = C * CW; cv.height = R * CH; const g = cv.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, cv.width, cv.height);
@@ -753,13 +776,14 @@
           const m = moves[s0 + k], x = (k % C) * CW, y = Math.floor(k / C) * CH; say('Preparo le immagini... mossa ' + (s0 + k + 1) + ' di ' + moves.length);
           await seekTo(m.t); g.save(); if (mirror) { g.translate(x + CW, y); g.scale(-1, 1); g.drawImage(au, 0, 0, CW, CH); } else g.drawImage(au, x, y, CW, CH); g.restore();
           g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, CW - 2, CH - 2);
-          g.font = 'bold 44px sans-serif'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = m.g ? '#ffd21f' : '#fff'; const lab = (s0 + k + 1) + (m.g ? ' ORO' : ''); g.strokeText(lab, x + 12, y + 50); g.fillText(lab, x + 12, y + 50);
+          g.font = 'bold 44px sans-serif'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = m.g ? '#ffd21f' : '#fff'; const lab = (s0 + k + 1) + (m.g ? ' ORO' : '') + (groups[s0 + k].length > 1 ? '  (x' + groups[s0 + k].length + ')' : ''); g.strokeText(lab, x + 12, y + 50); g.fillText(lab, x + 12, y + 50);
         }
         sheets++; const nm = 'mosse-' + safeName($('title').value) + '-' + sheets + '.jpg'; names.push(nm);
         await new Promise((res) => cv.toBlob((bl) => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); res(); }, 600); }, 'image/jpeg', 0.86));
       }
-      const txt = 'ISTRUZIONI PER LA TUA IA (canzone: ' + ($('title').value || 'senza titolo') + ', ' + moves.length + ' mosse)\n\n'
+      const txt = 'ISTRUZIONI PER LA TUA IA (canzone: ' + ($('title').value || 'senza titolo') + ', ' + moves.length + ' mosse, ' + moves.length + ' pose diverse)\n\n'
         + 'Ti allego ' + sheets + ' immagini (' + names.join(', ') + '). Ognuna contiene dei fotogrammi di un ballerino, ognuno col suo numero (la scritta ORO indica una mossa speciale).\n'
+        + 'Le mosse che si ripetono hanno gia\' un solo numero: una immagine vale per tutte le volte che la posa torna.\n'
         + 'Per OGNI numero crea un\'immagine separata di un omino stilizzato che fa la stessa posa del ballerino:\n'
         + '- omino al neon pieno, in un solo colore (a rotazione: azzurro, rosa, giallo, arancione, verde, viola; le mosse ORO sono dorate), corpo in un pezzo unico, arti morbidi e uniformi, testa tonda;\n'
         + '- bordo chiaro e sottile con leggero alone luminoso;\n'
@@ -769,17 +793,17 @@
         + '- stesso stile per tutti gli omini.\n'
         + 'Salva i file con il numero della mossa: 1.png, 2.png, 3.png, ...\n';
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'istruzioni-per-la-IA.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 600);
-      say('Fatto: ho scaricato ' + sheets + ' immagine/i e il file con le istruzioni. Dai tutto alla tua IA.', 'ok');
+      say('Fatto: ' + S.moves.length + ' mosse, ma solo ' + moves.length + ' pose diverse (le uguali contano una volta). Ho scaricato ' + sheets + ' immagine/i e il file con le istruzioni: dai tutto alla tua IA.', 'ok');
     } catch (err) { say('Non sono riuscito a preparare le immagini: ' + (err && err.message ? err.message : err), 'err'); }
     au.currentTime = was; if (!wasPaused) au.play().catch(() => {});
   }
   async function loadIcons(files) {
-    const moves = S.moves.slice().sort((a, b) => a.t - b.t); let ok = 0, skip = [];
+    const grp = (S.clu && S.clu.n === S.moves.length) ? S.clu.groups : clusterMoves().map((g) => g.map((m) => m.t)), moves = grp.map((g) => g[0]); let ok = 0, skip = [];
     for (const f of files) {
       const mm = /(\d+)/.exec(f.name), n = mm ? +mm[1] : 0; if (!n || n > moves.length) { skip.push(f.name); continue; }
       try {
         const bmp = await createImageBitmap(f), sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-        S.icons[tkey(moves[n - 1].t)] = cv.toDataURL('image/png'); ok++;
+        const url = cv.toDataURL('image/png'); for (const t of grp[n - 1]) S.icons[tkey(t)] = url; ok++;
       } catch (e) { skip.push(f.name); }
     }
     icUpdate(); if (S.id) { try { await MoveStore.saveIcons(S.id, S.icons); } catch (e) {} }

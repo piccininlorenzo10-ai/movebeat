@@ -43,6 +43,8 @@
   .mstar { position:absolute; left:-1.8vh; transform:translate(-50%,50%); font-size:min(2.6vw,4.2vh); color:#ffffff40; text-shadow:0 .3vh 0 #0009; transition:color .3s, transform .3s; }
   .mstar.on { color:var(--gold); text-shadow:0 0 1.6vh #ffb400; transform:translate(-50%,50%) scale(1.25); }
   .mstar.sup.on { color:#46e6ff; text-shadow:0 0 1.6vh #00c8ff; } .mstar.meg.on { color:#e060ff; text-shadow:0 0 1.6vh #ff4fd8; }
+  #mtier { margin-top:1vh; font-weight:900; font-style:italic; font-size:min(1.2vw,1.9vh); letter-spacing:.08em; text-shadow:0 .3vh 0 #000a; margin-left:3.6vh; } #mtier.sup { color:#46e6ff; } #mtier.meg { color:#e060ff; animation:ipulse .5s ease-in-out infinite alternate; }
+  @keyframes ipulse { to { transform:scale(1.1); } }
   #mname { margin-top:1.2vh; font-size:min(1.3vw,2vh); font-weight:800; color:var(--muted); text-align:center; text-transform:uppercase; max-width:9vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* pittogrammi */
   #rail { position:fixed; right:2vw; bottom:3vh; width:min(50vw,88vh); height:min(17.2vw,30.3vh); pointer-events:none; border-radius:2vh; background:linear-gradient(90deg,rgba(10,5,35,.62),rgba(10,5,35,.38) 70%,rgba(10,5,35,0)); box-shadow:0 0 4vh rgba(10,5,35,.45); }
@@ -87,7 +89,7 @@
 <body>
 <canvas id="stage" width="1280" height="720"></canvas><video id="vid" playsinline preload="auto"></video><div id="vig"></div><div id="goldflash"></div><div id="edge"></div>
 <div id="flags"></div>
-<div id="meter"><div id="mbar"></div></div>
+<div id="meter"><div id="mbar"></div><div id="mtier"></div></div>
 <canvas id="rail" width="900" height="310"></canvas>
 <div id="title"></div><div id="prog"><div id="progf"></div></div>
 <div id="count"><span id="countN">3</span></div>
@@ -373,7 +375,7 @@
   // ---------- barra delle stelle ----------
   function renderMeter() {
     const bar = $('mbar'); bar.querySelectorAll('.mstar').forEach((e) => e.remove());
-    const marks = [[2000, ''], [4000, ''], [6000, ''], [8000, ''], [10000, ''], [11000, 'sup'], [12000, 'meg']];
+    const marks = [[2000, ''], [4000, ''], [6000, ''], [8000, ''], [10000, '']]; // solo 5 stelle: Superstar e Megastar non ne aggiungono, cambiano il colore
     marks.forEach((m, i) => { const s = document.createElement('div'); s.className = 'mstar ' + m[1]; s.dataset.p = m[0]; s.style.bottom = (m[0] / MoveScore.MAX * 100) + '%'; s.innerHTML = '&#9733;'; bar.appendChild(s); });
   }
   let meterKey = '';
@@ -385,7 +387,8 @@
     if (key !== meterKey) { meterKey = key; bar.querySelectorAll('.ms').forEach((e) => e.remove()); set.forEach((p) => { const s = document.createElement('div'); s.className = 'ms'; s.style.color = p.color; s.innerHTML = '<div class="msf"></div>'; s._p = p; bar.insertBefore(s, bar.querySelector('.mstar')); }); }
     bar.querySelectorAll('.ms').forEach((s) => { s.firstChild.style.height = (s._p.run.score / MoveScore.MAX * 100) + '%'; });
     const sc = Math.max(...act.map((p) => p.run.score));
-    document.querySelectorAll('.mstar').forEach((e) => e.classList.toggle('on', sc >= +e.dataset.p));
+    document.querySelectorAll('.mstar').forEach((e) => { e.classList.toggle('on', sc >= +e.dataset.p); e.classList.toggle('sup', sc >= 11000 && sc < 12000); e.classList.toggle('meg', sc >= 12000); });
+    const tl = $('mtier'); if (tl) { const t = sc >= 12000 ? 'MEGASTAR' : sc >= 11000 ? 'SUPERSTAR' : ''; if (tl.textContent !== t) { tl.textContent = t; tl.className = t ? (sc >= 12000 ? 'meg' : 'sup') : ''; } }
   }
 
   // ---------- disegno ----------
