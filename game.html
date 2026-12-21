@@ -144,6 +144,18 @@
     try { const hi = handInfo().arms, W = hi === 'both' ? [15, 16] : hi === 'left' ? [15] : [16], R = MoveFlow.refDirections(poses, moves, W); moves.forEach((m, i) => (m.ref = R[i])); } catch (e) {}
     makePictos();
     try { const ic = await MoveStore.getIcons(id); if (ic) await useIcons(ic); } catch (e) {}
+    if (mask && bgEl) await buildPlate();
+  }
+  // sfondo vero del video: serve a ritagliare meglio il ballerino (niente alone grigio intorno)
+  async function buildPlate() {
+    try {
+      if (!fxr) fxr = MoveFx.create(stage); const dur = vid.duration || choreo.duration || 0; if (dur < 3) return; const N = 14;
+      for (let k = 0; k < N; k++) {
+        const t = dur * (k + 0.5) / N; await new Promise((res) => { const f = () => { vid.removeEventListener('seeked', f); res(); }; vid.addEventListener('seeked', f); vid.currentTime = t; setTimeout(res, 1500); });
+        $('loadmsg') && ($('loadmsg').textContent = 'Preparo lo sfondo... ' + Math.round((k + 1) / N * 100) + '%'); fxr.addPlateSample(vid, mask, t);
+      }
+      fxr.finishPlate(); vid.currentTime = 0;
+    } catch (e) {}
   }
 
   // ---------- giocatori ----------
@@ -189,7 +201,7 @@
   // ritardo della TV (ms): se la TV mostra il video in ritardo, i colpi arrivano in ritardo; si regola con [ e ]
   let AV = 0; try { AV = +localStorage.getItem('mb_av') || 0; } catch (e) {}
   let QHD = true; try { QHD = localStorage.getItem('mb_q') !== 'std'; } catch (e) {}
-  function setQ() { stage.width = QHD ? 1280 : 768; stage.height = QHD ? 720 : 432; fxr = null; }
+  function setQ() { const w = QHD ? 1280 : 768; if (stage.width !== w) { stage.width = w; stage.height = QHD ? 720 : 432; fxr = null; } }
   function toast(t) { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);background:#000a;padding:1vh 2vw;border-radius:999px;font-weight:800;z-index:9;font-size:max(14px,2.4vh)'; document.body.appendChild(e); } e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => (e.style.opacity = 0), 1600); }
   function videoTimeAt(perfT) { return vid.currentTime - (performance.now() - perfT) / 1000 * (vid.playbackRate || 1); } // letto al momento del colpo, non all'ultimo fotogramma
   function handleSamples(pid, b) { const p = players.find((x) => x.id === pid); if (!p || p.gone) return; const now = performance.now(); for (const s of b.s) { const tt = now - (b.e - s[0]); p.tr.feed(tt, s[1], s[2], s[3]); (p.eh = p.eh || []).push([videoTimeAt(tt - p.lat), p.tr.e]); if (s.length > 4) { (p.vh = p.vh || []).push([videoTimeAt(tt - p.lat), s[4]]); } } if (p.eh && p.eh.length > 400) p.eh.splice(0, p.eh.length - 300); if (p.vh && p.vh.length > 400) p.vh.splice(0, p.vh.length - 300); }
@@ -397,7 +409,7 @@
     const opts = (choreo.fx && typeof choreo.fx === 'object') ? choreo.fx : { scene: '0:0', mirror: true, glow: true };
     if (mask) {
       if (!fxr) fxr = MoveFx.create(stage);
-      fxr.draw({ bg: bgEl, video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR, bg: bgEl ? 1 : 0 }) });
+      fxr.draw({ bg: bgEl, video: vid, t: vid.currentTime, mask, bpm: choreo.bpm, offset: choreo.offset, opts: Object.assign({}, opts, { mirror: MIRROR, bg: bgEl ? 1 : 0, pscale: bgEl ? 0.84 : 1 }) });
     } else {
       const W = stage.width, H = stage.height; sg.save(); if (MIRROR) { sg.translate(W, 0); sg.scale(-1, 1); } sg.drawImage(vid, 0, 0, W, H); sg.restore();
     }
@@ -466,12 +478,12 @@
 
   (async function () {
     try {
-      await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); setQ(); MoveJudge.preload(MoveJudge.get()); setupPlayers(); requestAnimationFrame(frame);
+      setQ(); await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); MoveJudge.preload(MoveJudge.get()); setupPlayers(); requestAnimationFrame(frame);
       $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità · D = controllo su/giù · M = muto · + - = volume · J = stile giudizi';
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
-  window.__mbGame = { pic: (i) => PIC[i] && PIC[i].toDataURL(), dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, samples: (i, b) => handleSamples(players[i].id, b), now: () => performance.now(), hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
+  window.__mbGame = { plate: () => fxr && fxr.plateInfo(), pic: (i) => PIC[i] && PIC[i].toDataURL(), dbg: () => ({ mask: !!mask, bg: !!bgEl, fx: choreo.fx }), state: () => state, players: () => players, moves: () => moves, vt: () => vid.currentTime, samples: (i, b) => handleSamples(players[i].id, b), now: () => performance.now(), hit: (i, dtMs, str) => { const p = players[i]; onHit(p, performance.now() + dtMs, str || 9); }, begin };
 })();
 </script>
 </body>

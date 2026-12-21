@@ -96,12 +96,21 @@
     const mB = mk(W, H), mBg = mB.getContext('2d', { willReadFrequently: true });
     const pc = mk(W, H), pg = pc.getContext('2d');
     let last = { idx: -1, alpha: null, mask: null, box: null };
+    const mE = mk(2, 2), mEg = mE.getContext('2d');
+    let plate = null, plateS = [];  // sfondo "vero" del video (senza ballerino), serve ad affinare il bordo del ritaglio
+    // erode una mappa w*h di r punti (filtro minimo separabile)
+    function erode(src, w, h, r) {
+      const a = new Uint8Array(w * h), b = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 255; for (let k = -r; k <= r; k++) { const xx = x + k, v = xx >= 0 && xx < w ? src[y * w + xx] : 0; if (v < m) m = v; } a[y * w + x] = m; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 255; for (let k = -r; k <= r; k++) { const yy = y + k, v = yy >= 0 && yy < h ? a[yy * w + x] : 0; if (v < m) m = v; } b[y * w + x] = m; }
+      return b;
+    }
 
     // Pulizia della maschera: niente buchi/lampeggi dentro il ballerino, così non si vede mai lo sfondo vero del video
     function cleanMask(mask, idx, n) {
       const w = mask.w, h = mask.h, N = w * h, D = mask.data, o0 = idx * N, op = Math.max(0, idx - 1) * N, on = Math.min(n - 1, idx + 1) * N;
       const a = new Uint8Array(N), b = new Uint8Array(N), c = new Uint8Array(N);
-      for (let i = 0; i < N; i++) { const v = D[o0 + i], p = D[op + i] * 0.86, q = D[on + i] * 0.86; a[i] = v > p ? (v > q ? v : q) : (p > q ? p : q); }
+      for (let i = 0; i < N; i++) { const v = D[o0 + i], p = D[op + i] * 0.3, q = D[on + i] * 0.3; a[i] = v > p ? (v > q ? v : q) : (p > q ? p : q); }
       const R = 2; // chiusura morfologica (dilata poi erodi) per saldare fessure sottili
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -R; k <= R; k++) { const xx = x + k; if (xx >= 0 && xx < w && a[y * w + xx] > m) m = a[y * w + xx]; } b[y * w + x] = m; }
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -R; k <= R; k++) { const yy = y + k; if (yy >= 0 && yy < h && b[yy * w + x] > m) m = b[yy * w + x]; } c[y * w + x] = m; }
@@ -128,16 +137,27 @@
       const im = mSg.createImageData(mask.w, mask.h), pm = cleanMask(mask, idx, n);
       for (let i = 0; i < mask.w * mask.h; i++) { const q = i * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = 255; im.data[q + 3] = pm[i]; }
       mSg.putImageData(im, 0, 0);
-      mBg.clearRect(0, 0, W, H); mBg.imageSmoothingEnabled = true; mBg.imageSmoothingQuality = 'high'; mBg.filter = 'blur(1.2px)'; mBg.drawImage(mS, 0, 0, W, H); mBg.filter = 'none';
+      mBg.clearRect(0, 0, W, H); mBg.imageSmoothingEnabled = true; mBg.imageSmoothingQuality = 'high'; mBg.filter = 'blur(3.4px)'; mBg.drawImage(mS, 0, 0, W, H); mBg.filter = 'none';
       const d = mBg.getImageData(0, 0, W, H).data, a = new Uint8ClampedArray(W * H); let x0 = W, x1 = 0, y0 = H, y1 = 0;
-      for (let i = 0; i < a.length; i++) { const v = (d[i * 4 + 3] - 100) * 2.4; a[i] = v < 0 ? 0 : v > 255 ? 255 : v; if (a[i] > 60) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-      last = { idx, alpha: a, mask, box: [x0, y0, Math.max(x0 + 1, x1), Math.max(y0 + 1, y1)] }; return last;
+      for (let i = 0; i < a.length; i++) { const v = (d[i * 4 + 3] - 118) * 3.2; a[i] = v < 0 ? 0 : v > 255 ? 255 : v; if (a[i] > 60) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      // zona interna sicura (maschera erosa): solo fuori da qui il bordo viene affinato con lo sfondo vero
+      const pe = erode(pm, mask.w, mask.h, 2); if (mE.width !== mask.w) { mE.width = mask.w; mE.height = mask.h; }
+      const im2 = mEg.createImageData(mask.w, mask.h); for (let i = 0; i < pe.length; i++) { const q = i * 4; im2.data[q] = im2.data[q + 1] = im2.data[q + 2] = 255; im2.data[q + 3] = pe[i]; } mEg.putImageData(im2, 0, 0);
+      mBg.clearRect(0, 0, W, H); mBg.filter = 'blur(1.2px)'; mBg.drawImage(mE, 0, 0, W, H); mBg.filter = 'none';
+      const d2 = mBg.getImageData(0, 0, W, H).data, core = new Uint8Array(W * H); for (let i = 0; i < core.length; i++) core[i] = d2[i * 4 + 3] > 200 ? 1 : 0;
+      last = { idx, alpha: a, core, mask, box: [x0, y0, Math.max(x0 + 1, x1), Math.max(y0 + 1, y1)] }; return last;
     }
     // ballerino: com\'è nel video (tint = null) oppure tinto con un colore, alla Just Dance
     function person(vd, m, tint) {
       const out = pg.createImageData(W, H), o = out.data, al = m.alpha;
       for (let i = 0; i < al.length; i++) {
-        const a = al[i]; if (!a) continue; const q = i * 4;
+        let a = al[i]; if (!a) continue; const q = i * 4;
+        if (plate && m.core[i] && plate.ok[i]) { // anche dentro: i pixel IDENTICI allo sfondo vero (alone/macchie di muro) vengono tolti
+          const p3 = i * 3; if (Math.abs(vd[q] - plate.rgb[p3]) < 12 && Math.abs(vd[q + 1] - plate.rgb[p3 + 1]) < 12 && Math.abs(vd[q + 2] - plate.rgb[p3 + 2]) < 12) continue;
+        } else if (plate && !m.core[i] && plate.ok[i]) { // bordo: se il pixel e' uguale allo sfondo vero del video, non e' ballerino
+          const p3 = i * 3, dd = Math.max(Math.abs(vd[q] - plate.rgb[p3]), Math.abs(vd[q + 1] - plate.rgb[p3 + 1]), Math.abs(vd[q + 2] - plate.rgb[p3 + 2]));
+          if (dd < 20) continue; if (dd < 48) { const u = (dd - 20) / 28; a = a * u * u * (3 - 2 * u); if (a < 2) continue; }
+        }
         if (!tint) { o[q] = vd[q]; o[q + 1] = vd[q + 1]; o[q + 2] = vd[q + 2]; }
         else { const l = Math.pow((vd[q] * 0.3 + vd[q + 1] * 0.59 + vd[q + 2] * 0.11) / 255, 0.55), sh = 0.5 + 0.85 * l; o[q] = Math.min(255, tint[0] * sh); o[q + 1] = Math.min(255, tint[1] * sh); o[q + 2] = Math.min(255, tint[2] * sh); }
         o[q + 3] = a;
@@ -152,7 +172,7 @@
       }
       g.save(); g.translate(W / 2 + dx, H); g.scale(mirror ? -sc : sc, sc); g.translate(-W / 2, -H);
       if (glow) { g.shadowColor = color; g.shadowBlur = 16; }
-      g.drawImage(layer, 0, 0); if (glow) g.drawImage(layer, 0, 0); g.restore();
+      g.filter = 'blur(0.6px)'; g.drawImage(layer, 0, 0); if (glow) g.drawImage(layer, 0, 0); g.filter = 'none'; g.restore();
     }
     const parts = [];
     function draw(a) {
@@ -192,9 +212,31 @@
         put(person(vd, m, c1), css(c1), opts.glow, !opts.mirror, -W * 0.3, 0.74, opts.bg && bgOk, m);
         put(person(vd, m, c2), css(c2), opts.glow, !opts.mirror, W * 0.3, 0.74, opts.bg && bgOk, m);
       }
-      put(person(vd, m, opts.tint ? sp[1] : null), opts.glow ? (opts.tint ? css(sp[1]) : css(sp[3])) : '#000', opts.glow, opts.mirror, 0, 1, opts.bg && bgOk, m);
+      put(person(vd, m, opts.tint ? sp[1] : null), opts.glow ? (opts.tint ? css(sp[1]) : css(sp[3])) : '#000', opts.glow, opts.mirror, 0, opts.pscale || 1, opts.bg && bgOk, m);
     }
-    return { draw };
+    // sfondo vero: si campiona il video in vari momenti e, dove il ballerino non c'e', si fa la media
+    function addPlateSample(video, mask, t) {
+      vg.drawImage(video, 0, 0, W, H); const vd = vg.getImageData(0, 0, W, H).data, m = maskAlpha(mask, t);
+      const w4 = W >> 2, h4 = H >> 2, small = new Uint8Array(w4 * h4);
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (m.alpha[y * W + x] > 8) small[Math.min(h4 - 1, y >> 2) * w4 + Math.min(w4 - 1, x >> 2)] = 255;
+      const big = new Uint8Array(w4 * h4), R = 6; // allarga la zona del ballerino di ~24 punti
+      for (let y = 0; y < h4; y++) for (let x = 0; x < w4; x++) { if (!small[y * w4 + x]) continue; for (let yy = Math.max(0, y - R); yy <= Math.min(h4 - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(w4 - 1, x + R); xx++) big[yy * w4 + xx] = 1; }
+      const smp = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (big[(y >> 2) * w4 + (x >> 2)]) continue; const q = i * 4; smp[q] = vd[q]; smp[q + 1] = vd[q + 1]; smp[q + 2] = vd[q + 2]; smp[q + 3] = 1; }
+      plateS.push(smp);
+    }
+    function finishPlate() {
+      const N = plateS.length; if (N < 3) { plateS = []; plate = null; return false; }
+      const rgb = new Uint8ClampedArray(W * H * 3), ok = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        const q = i * 4; let n = 0, r = 0, gg = 0, b = 0;
+        for (let k = 0; k < N; k++) { const s = plateS[k]; if (s[q + 3]) { n++; r += s[q]; gg += s[q + 1]; b += s[q + 2]; } }
+        if (n < 3) continue; r /= n; gg /= n; b /= n; let n2 = 0, r2 = 0, g2 = 0, b2 = 0;
+        for (let k = 0; k < N; k++) { const s = plateS[k]; if (s[q + 3] && Math.abs(s[q] - r) + Math.abs(s[q + 1] - gg) + Math.abs(s[q + 2] - b) < 60) { n2++; r2 += s[q]; g2 += s[q + 1]; b2 += s[q + 2]; } }
+        if (n2 < 3) continue; const p3 = i * 3; rgb[p3] = r2 / n2; rgb[p3 + 1] = g2 / n2; rgb[p3 + 2] = b2 / n2; ok[i] = 1;
+      }
+      plateS = []; plate = { rgb, ok }; last.idx = -1; return true;
+    }
+    return { draw, addPlateSample, finishPlate, hasPlate: () => !!plate, plateInfo: () => plate ? { ok: plate.ok.reduce((a, b) => a + b, 0) / plate.ok.length } : null };
   }
   root.MoveFx = { create, SCENES, THEMES, SCENE_FAMS, PC: PC };
 })(typeof window !== 'undefined' ? window : this);
