@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MoveBeat - Editor coreografie</title>
+<link rel="icon" href="logo.png">
 <style>
   :root { --bg1:#14083a; --bg2:#3a1a8f; --panel:#ffffff14; --muted:#c3b5ff; --pink:#ff4fa3; --gold:#ffd21f; --blue:#46c8ff; }
   * { box-sizing:border-box; }
@@ -62,7 +63,7 @@
 </head>
 <body class="aurora">
 <header>
-  <div class="logo">Move<b>Beat</b><small>Editor coreografie</small></div>
+  <div class="logo"><img src="logo.png" alt="MoveBeat" style="height:54px;display:block;filter:drop-shadow(0 0 12px #ff4fa388)"><small>Editor coreografie</small></div>
   <div class="row"><a class="back" href="home.html">&larr; Torna al menu</a></div>
 </header>
 
@@ -174,6 +175,11 @@
           <span class="count"><span class="n" id="introInfo"></span></span>
         </div>
         <p class="hint">L'intro e' la parte all'inizio senza mosse: si vede solo il video con lo sfondo, senza scritte, e non si fanno ne' si perdono punti; poco prima dell'inizio compaiono nomi, stelle e mosse. Lasciandolo vuoto finisce da solo poco prima della prima mossa.</p>
+        <div class="row">
+          <button id="lyFind">Trova il testo da solo (online)</button>
+          <button id="lyAI">Ascolta la canzone e scrivi il testo (IA sul computer)</button>
+        </div>
+        <p class="hint">"Trova il testo" cerca testo e tempi gia' pronti in un archivio online dal titolo e dall'artista (scrivili nel passo 1). "Ascolta" fa trascrivere la canzone a un'IA che gira nel tuo browser: la prima volta scarica il modello (circa 80 MB), poi lavora da sola; con le canzoni cantate puo' sbagliare qualche parola, controlla il testo dopo.</p>
         <label style="display:block;margin-top:10px">Testo della canzone (una riga per verso; con i tempi tipo <code>[00:12.50] parole</code>)
           <textarea id="lyr" rows="7" style="width:100%" placeholder="Incolla qui il testo. Se non ha i tempi, usa &quot;Sincronizza ascoltando&quot;."></textarea>
         </label>
@@ -823,6 +829,41 @@
   function lyUpdate() { const n = MoveLyrics.parse($('lyr').value).length, tot = $('lyr').value.split(/\n/).filter((l) => l.trim()).length; $('lyInfo').textContent = n ? n + ' righe con i tempi' : (tot ? tot + ' righe senza tempi' : 'nessun testo'); }
   $('introEnd').addEventListener('input', introUpdate); $('lyr').addEventListener('input', lyUpdate);
   $('lyClr').addEventListener('click', () => { if (!$('lyr').value.trim() || confirm('Cancellare il testo?')) { $('lyr').value = ''; lyUpdate(); } });
+  // ---- testo automatico ----
+  $('lyFind').addEventListener('click', async () => {
+    const ti = ($('title').value || '').trim(), ar = ($('artist').value || '').trim();
+    if (!ti) { say('Scrivi il titolo (e l\'artista) nel primo passo, poi riprova.', 'err'); return; }
+    $('lyNow').textContent = 'Cerco il testo...';
+    try {
+      const dur = Math.round(au.duration || 0), q = new URLSearchParams({ track_name: ti, artist_name: ar });
+      let r = null;
+      try { const x = await fetch('https://lrclib.net/api/get?' + q + (dur ? '&duration=' + dur : '')); if (x.ok) r = await x.json(); } catch (er) {}
+      if (!r || !(r.syncedLyrics || r.plainLyrics)) { const x = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent((ar + ' ' + ti).trim())); const L = x.ok ? await x.json() : []; r = L.find((v) => v.syncedLyrics) || L[0] || null; }
+      if (!r || !(r.syncedLyrics || r.plainLyrics)) { $('lyNow').textContent = ''; say('Non ho trovato il testo di questa canzone. Prova con "Ascolta la canzone" oppure incollalo tu.', 'err'); return; }
+      $('lyr').value = r.syncedLyrics || r.plainLyrics; lyUpdate(); $('lyNow').textContent = '';
+      say(r.syncedLyrics ? 'Testo trovato, con i tempi.' : 'Testo trovato ma senza tempi: usa "Sincronizza ascoltando" (o la trascrizione) per i tempi.', 'ok');
+    } catch (er) { $('lyNow').textContent = ''; say('Non riesco a cercare il testo (serve internet): ' + (er && er.message ? er.message : er), 'err'); }
+  });
+  $('lyAI').addEventListener('click', async () => {
+    if (!S.audioBlob) { say('Carica prima la canzone o il video.', 'err'); return; }
+    const btn = $('lyAI'); btn.disabled = true;
+    try {
+      $('lyNow').textContent = 'Preparo l\'audio...';
+      const buf = await S.audioBlob.arrayBuffer(), ctx = new (window.AudioContext || window.webkitAudioContext)(), dec = await ctx.decodeAudioData(buf.slice(0)); ctx.close();
+      const n = Math.ceil(dec.duration * 16000), off = new OfflineAudioContext(1, n, 16000), src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
+      const pcm = (await off.startRendering()).getChannelData(0);
+      $('lyNow').textContent = 'Scarico l\'IA (solo la prima volta)...';
+      const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2'); env.allowLocalModels = false;
+      let last = 0;
+      const asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { progress_callback: (p) => { if (p.status === 'progress' && Date.now() - last > 400) { last = Date.now(); $('lyNow').textContent = 'Scarico l\'IA... ' + Math.round(p.progress || 0) + '%'; } } });
+      $('lyNow').textContent = 'Ascolto la canzone... (puo\' volerci qualche minuto)';
+      const out = await asr(pcm, { return_timestamps: true, chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' });
+      const ch = (out.chunks || []).filter((c) => c.text && c.text.trim() && c.timestamp && c.timestamp[0] != null);
+      if (!ch.length) { say('L\'IA non ha capito parole in questa canzone. Incolla il testo a mano.', 'err'); }
+      else { $('lyr').value = ch.map((c) => MoveLyrics.fmt(c.timestamp[0]) + ' ' + c.text.trim()).join('\n'); lyUpdate(); say('Testo scritto dall\'IA (' + ch.length + ' righe). Controllalo: nelle canzoni cantate puo\' sbagliare qualche parola.', 'ok'); }
+    } catch (er) { say('Non sono riuscito a trascrivere: ' + (er && er.message ? er.message : er), 'err'); }
+    $('lyNow').textContent = ''; btn.disabled = false;
+  });
   const LY = { on: false, lines: [], i: 0, out: [] };
   function lyShow() { $('lyNow').textContent = LY.on ? (LY.i < LY.lines.length ? 'Prossima: ' + LY.lines[LY.i] : 'Finito! Controlla il testo qui sopra.') : ''; }
   function lyStop() { LY.on = false; $('lyMark').disabled = true; $('lySync').textContent = 'Sincronizza ascoltando'; au.pause(); if (LY.out.length) { $('lyr').value = LY.out.join('\n'); lyUpdate(); } lyShow(); }
