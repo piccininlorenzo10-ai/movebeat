@@ -358,7 +358,7 @@
     for (const m of moves) {
       const hit = keys.find(([t]) => Math.abs(t - m.t) < 0.03); if (!hit) continue;
       try {
-        const img = new Image(); img.src = ic[hit[1]]; await img.decode();
+        const img = new Image(); img.src = ic[hit[1]]; await img.decode(); if (img.width / img.height > 1.35) continue; // un foglio intero non e' un'icona: resta il disegno automatico
         const c = document.createElement('canvas'); c.width = c.height = 280; const g = c.getContext('2d'), sc = Math.min(260 / img.width, 260 / img.height);
         g.drawImage(img, 140 - img.width * sc / 2, 140 - img.height * sc / 2, img.width * sc, img.height * sc); PIC[m.i] = c;
       } catch (e) {}

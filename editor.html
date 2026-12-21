@@ -797,23 +797,54 @@
         + '- SFONDO TRASPARENTE, omino intero e centrato, immagine quadrata;\n'
         + '- la posa deve essere quella del fotogramma, come appare nell\'immagine (e\' gia\' specchiata come nel gioco);\n'
         + '- stesso stile per tutti gli omini.\n'
-        + 'Salva i file con il numero della mossa: 1.png, 2.png, 3.png, ...\n';
+        + 'Salva i file con il numero della mossa: 1.png, 2.png, 3.png, ...\n'
+        + 'Se invece fai UN FOGLIO PER VOLTA (stessa griglia 3x3 e stesso ordine delle mie immagini, un foglio per ogni immagine che ti ho dato): ogni omino deve stare nella sua casella, centrato e abbastanza piccolo, con il numero in alto a sinistra SENZA toccare l\'omino (testa e braccia non devono finire sotto il numero). Sfondo nero/molto scuro. Chiama i fogli 1.png, 2.png, ...\n';
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'istruzioni-per-la-IA.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 600);
       say('Fatto: ' + S.moves.length + ' mosse, ma solo ' + moves.length + ' pose diverse (le uguali contano una volta). Ho scaricato ' + sheets + ' immagine/i e il file con le istruzioni: dai tutto alla tua IA.', 'ok');
     } catch (err) { say('Non sono riuscito a preparare le immagini: ' + (err && err.message ? err.message : err), 'err'); }
     au.currentTime = was; if (!wasPaused) au.play().catch(() => {});
   }
+  // foglio 3x3 fatto dalla IA (tanti omini in una sola immagine): lo taglia in singole icone trasparenti
+  function sheetCells(bmp) {
+    const C = 3, R = 3, cw = bmp.width / C, ch = bmp.height / R, out = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const x0 = Math.round(c * cw) + 3, y0 = Math.round(r * ch) + 3, w = Math.round(cw) - 6, h = Math.round(ch) - 6;
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, x0, y0, w, h, 0, 0, w, h);
+      const im = g.getImageData(0, 0, w, h), d = im.data; let bx0 = w, by0 = h, bx1 = 0, by1 = 0, ink = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const q = (y * w + x) * 4, mx = Math.max(d[q], d[q + 1], d[q + 2]), mn = Math.min(d[q], d[q + 1], d[q + 2]), sat = mx ? (mx - mn) / mx : 0;
+        let a = (mx - 50) / 70; a = a < 0 ? 0 : a > 1 ? 1 : a;                       // sfondo scuro e righe della griglia -> trasparenti
+        if (x < w * 0.66 && y < h * 0.24 && (sat < 0.33 || (sat < 0.6 && mx < 140))) a = 0;            // numero e "(x53)" in alto a sinistra
+        d[q + 3] = Math.round(a * 255); if (a > 0.5) { ink++; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      }
+      if (ink < 300) { out.push(null); continue; }
+      g.putImageData(im, 0, 0);
+      const m = 14, sx = Math.max(0, bx0 - m), sy = Math.max(0, by0 - m), sw = Math.min(w, bx1 + m) - sx, sh = Math.min(h, by1 + m) - sy, S = Math.max(sw, sh), sc = Math.min(1, 512 / S);
+      const o = document.createElement('canvas'); o.width = o.height = Math.max(8, Math.round(S * sc)); o.getContext('2d').drawImage(cv, sx, sy, sw, sh, (S - sw) / 2 * sc, (S - sh) / 2 * sc, sw * sc, sh * sc);
+      out.push(o.toDataURL('image/png'));
+    }
+    return out;
+  }
   async function loadIcons(files) {
-    const grp = (S.clu && S.clu.n === S.moves.length) ? S.clu.groups : clusterMoves().map((g) => g.map((m) => m.t)), moves = grp.map((g) => g[0]); let ok = 0, skip = [];
+    const grp = (S.clu && S.clu.n === S.moves.length) ? S.clu.groups : clusterMoves().map((g) => g.map((m) => m.t)), moves = grp.map((g) => g[0]); let ok = 0, skip = [], sheets = 0;
+    const nSheets = Math.ceil(moves.length / 9); let orderIdx = 0;
     for (const f of files) {
-      const mm = /(\d+)/.exec(f.name), n = mm ? +mm[1] : 0; if (!n || n > moves.length) { skip.push(f.name); continue; }
       try {
-        const bmp = await createImageBitmap(f), sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        const bmp = await createImageBitmap(f);
+        if (bmp.width / bmp.height > 1.35 && bmp.width >= 700) { // e' un foglio intero con 9 omini
+          const mm = /(\d+)(?!.*\d)/.exec(f.name.replace(/\.[^.]+$/, '')); let guess = mm && +mm[1] >= 1 && +mm[1] <= nSheets ? +mm[1] : orderIdx + 1;
+          let sn = guess; if (nSheets > 1 || files.length > 1) { const ans = prompt('Il file "' + f.name + '" e\' un foglio con piu\' omini. Che numero di foglio e\'? (1 = pose 1-9, 2 = pose 10-18, ...)', String(guess)); if (ans === null) { skip.push(f.name); continue; } sn = parseInt(ans, 10) || guess; }
+          orderIdx = sn; sheets++;
+          sheetCells(bmp).forEach((url, k) => { const n = (sn - 1) * 9 + k + 1; if (url && n <= grp.length) { for (const t of grp[n - 1]) S.icons[tkey(t)] = url; ok++; } });
+          continue;
+        }
+        const mm = /(\d+)/.exec(f.name), n = mm ? +mm[1] : 0; if (!n || n > moves.length) { skip.push(f.name); continue; }
+        const sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
         const url = cv.toDataURL('image/png'); for (const t of grp[n - 1]) S.icons[tkey(t)] = url; ok++;
       } catch (e) { skip.push(f.name); }
     }
     icUpdate(); if (S.id) { try { await MoveStore.saveIcons(S.id, S.icons); } catch (e) {} }
-    say(ok + ' icone caricate' + (skip.length ? ' (non capisco il numero o il file di: ' + skip.join(', ') + ')' : '') + (S.id ? '.' : '. Ricorda di salvare la coreografia.'), skip.length && !ok ? 'err' : 'ok');
+    say((sheets ? sheets + ' fogli tagliati da soli. ' : '') + ok + ' icone caricate' + (skip.length ? ' (non capisco il numero o il file di: ' + skip.join(', ') + ')' : '') + (S.id ? '.' : '. Ricorda di salvare la coreografia.'), skip.length && !ok ? 'err' : 'ok');
   }
   $('level').addEventListener('change', lvUpdate);
   $('icExp').addEventListener('click', exportForAI);
