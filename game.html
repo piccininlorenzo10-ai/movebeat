@@ -56,6 +56,10 @@
   .ov.on { display:flex; animation:in .3s ease-out; } @keyframes in { from { opacity:0; transform:scale(1.04); } to { opacity:1; transform:none; } }
   .wordmark { font-weight:900; font-style:italic; font-size:min(11vw,16vh); letter-spacing:-1px; line-height:.9; transform:skewX(-8deg); text-shadow:0 .06em 0 #0008, 0 0 .5em #ff4fa388; } .wordmark b { color:var(--pink); }
   .ov h2 { margin:0; font-size:min(4vw,6vh); font-style:italic; text-transform:uppercase; } .ov p { margin:0; color:var(--muted); font-size:min(2vw,3vh); }
+  .slogo { width:min(46vw,62vh); max-height:26vh; object-fit:contain; filter:drop-shadow(0 0 3vh #ff4fa3aa); animation:slg 3s ease-in-out infinite; } @keyframes slg { 50% { transform:translateY(-1vh) scale(1.03); } }
+  #ovStart { background:radial-gradient(ellipse at 50% 40%,#3a0c6acc,#0a0226ee 75%); white-space:pre-line; } #ovStart #sTitle { font-size:min(5vw,7.5vh); text-shadow:0 .5vh 0 #0009; }
+  #ovStart .btn { animation:pp 1.1s ease-in-out infinite; } @keyframes pp { 50% { transform:scale(1.07); } }
+  .skeys { color:var(--muted); font-size:min(1.4vw,2.2vh); opacity:.8; } .skeys summary { cursor:pointer; list-style:none; } .skeys summary::-webkit-details-marker { display:none; } .skeys div { margin-top:.6vh; }
   .btn { font:inherit; font-weight:900; font-style:italic; text-transform:uppercase; font-size:min(2.6vw,3.8vh); color:#fff; padding:1.4vh 3vw; border:0; border-radius:999px; background:linear-gradient(#ff5db3,#e0289a); box-shadow:0 .7vh 0 #7b0f56, 0 0 30px #ff4fa388; cursor:pointer; }
   .btn.alt { background:#ffffff26; box-shadow:0 .7vh 0 #0006; } .btn:active { transform:translateY(.4vh); }
   #count { position:fixed; inset:0; display:none; align-items:center; justify-content:center; font-weight:900; font-style:italic; font-size:min(30vw,48vh); text-shadow:0 1vh 0 #000a, 0 0 8vh #ff4fa3; z-index:4; pointer-events:none; } #count.on { display:flex; } #count span { animation:c 1s ease-out; } @keyframes c { 0% { transform:scale(2); opacity:0; } 25% { transform:scale(1); opacity:1; } 100% { transform:scale(.8); opacity:.2; } }
@@ -97,7 +101,7 @@
 <div id="intro"></div><div id="lyr"><div class="l1"></div><div class="l2"></div></div>
 <div id="keys"></div>
 
-<div class="ov on" id="ovStart"><div class="wordmark">Move<b>Beat</b></div><h2 id="sTitle">Caricamento...</h2><p id="sInfo"></p><button class="btn" id="goBtn" disabled>Comincia</button><p>oppure premi <b>Invio</b></p></div>
+<div class="ov on" id="ovStart"><img class="slogo" src="logo.png" alt="MoveBeat"><h2 id="sTitle">Caricamento...</h2><p id="sInfo"></p><button class="btn" id="goBtn" disabled>Comincia</button><p>oppure premi <b>Invio</b></p><details class="skeys"><summary>Tasti utili</summary><div id="sKeys"></div></details></div>
 <div class="ov" id="ovPause"><h2>Pausa</h2><button class="btn" id="resBtn">Continua</button><button class="btn alt" id="quitBtn">Esci</button></div>
 <div class="ov" id="ovEnd"><h2>Fine della canzone</h2><div id="record"></div><div id="podium"></div><div style="display:flex;gap:2vw"><button class="btn" id="againBtn">Rigioca</button><button class="btn alt" id="homeBtn">Altre canzoni</button></div></div>
 
@@ -479,7 +483,7 @@
   (async function () {
     try {
       setQ(); await load(); MIRROR = !(choreo.fx && choreo.fx.mirror === false); MoveJudge.preload(MoveJudge.get()); setupPlayers(); requestAnimationFrame(frame);
-      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text + '\nTasti: [ e ] = ritardo TV (ora ' + AV + ' ms) · Q = qualità · D = controllo su/giù · M = muto · + - = volume · J = stile giudizi';
+      $('sTitle').textContent = choreo.title; $('sInfo').textContent = (choreo.artist ? choreo.artist + ' · ' : '') + moves.length + ' mosse, ' + moves.filter((m) => m.g).length + " d'oro" + (bestSong ? ' · record ' + bestSong.score.toLocaleString('it-IT') : '') + '\n' + handInfo().text; $('sKeys').textContent = '[ e ] ritardo TV (ora ' + AV + ' ms) · Q qualità · D controllo su/giù · M muto · + - volume';
       state = 'ready'; $('goBtn').disabled = false;
     } catch (e) { $('sTitle').textContent = 'Ops...'; $('sInfo').textContent = e.message; $('goBtn').textContent = 'Torna indietro'; $('goBtn').disabled = false; $('goBtn').onclick = () => (location.href = 'home.html#songs'); }
   })();
