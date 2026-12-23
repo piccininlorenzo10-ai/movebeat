@@ -89,12 +89,22 @@
   .card.on { opacity:1; transform:scale(1.2) rotateY(0deg); filter:none; box-shadow:0 0 0 .5vh #fff, 0 0 0 1vh var(--pink), 0 0 7vh #ff4fa3cc, 0 2.5vh 5vh #000a; animation:bob 3.2s ease-in-out infinite; }
   @keyframes bob { 50% { transform:scale(1.2) translateY(-1.2vh); } }
   .card.on::after { content:""; position:absolute; top:-20%; bottom:-20%; width:30%; left:-50%; background:linear-gradient(90deg,#fff0,#ffffff70,#fff0); transform:skewX(-20deg); animation:shine 3.4s ease-in-out infinite; }
+  /* colore dominante per canzone, pulsazione a tempo, badge con icone */
+  body.songs { --sc:#ff4fa3; --sc2:#a02a8a; }
+  .card.on { box-shadow:0 0 0 .5vh #fff, 0 0 0 1vh var(--sc), 0 0 7vh var(--sc), 0 2.5vh 5vh #000a; }
+  #info { border-color:color-mix(in srgb, var(--sc) 60%, #fff 0%); transition:border-color .5s; animation:ipulse var(--beat,.5s) ease-out infinite; }
+  @keyframes ipulse { 0% { box-shadow:0 -1vh 4vh #0008, inset 0 1px 0 #ffffff40, 0 0 0 .5vh color-mix(in srgb, var(--sc) 80%, transparent), 0 0 4vh var(--sc); } 100% { box-shadow:0 -1vh 4vh #0008, inset 0 1px 0 #ffffff40, 0 0 0 0 transparent, 0 0 1vh transparent; } }
+  body.songs #playBtn { background:linear-gradient(180deg,var(--sc),var(--sc2)) !important; box-shadow:0 4px 0 #0007, 0 0 3.2vh var(--sc) !important; }
+  #sbg::before { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--sc) 55%, transparent), transparent 65%); transition:background .6s; z-index:1; pointer-events:none; mix-blend-mode:screen; }
+  .bd { display:inline-flex; align-items:center; gap:.5vw; background:#ffffff1c; border:1px solid #ffffff2a; border-radius:999px; padding:.6vh 1.1vw; font-size:min(1.7vw,2.3vh); font-weight:800; font-variant-numeric:tabular-nums; } .bd svg { width:1.3em; height:1.3em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .bd.gold { color:var(--gold); }
+  .dbars { display:inline-flex; align-items:flex-end; gap:.25vw; height:1.3em; } .dbars u { width:.55vw; min-width:5px; border-radius:2px; background:var(--sc); box-shadow:0 0 1vh var(--sc); } .dbars u.off { background:#ffffff30; box-shadow:none; } .dbars u:nth-child(1){height:30%} .dbars u:nth-child(2){height:55%} .dbars u:nth-child(3){height:78%} .dbars u:nth-child(4){height:100%}
   @keyframes shine { 0%,55% { left:-50%; } 100% { left:130%; } }
   #info { background:linear-gradient(90deg,#1a0845e6,#3a0c6ae6); border:1px solid #ffffff30; box-shadow:0 -1vh 4vh #0008, inset 0 1px 0 #ffffff40; }
   #info h3 { font-size:min(4vw,5vh); text-shadow:0 .4vh 0 #0009; } .df { font-size:min(2.2vw,3.2vh); margin-top:.6vh; } .df span.off { opacity:.25; filter:grayscale(1); }
   .play { animation:pp 1.1s ease-in-out infinite; } @keyframes pp { 50% { transform:scale(1.07); box-shadow:0 .7vh 0 #7b0f56, 0 0 46px #ff4fa3; } }
 </style>
 <link rel="stylesheet" href="ui.css">
+<script src="sweep.js"></script>
 </head>
 <body>
 <canvas id="bg" width="640" height="360"></canvas><div id="shade"></div>
@@ -164,7 +174,7 @@
   selMenu(0);
   document.body.addEventListener('click', (e) => {
     const b = e.target.closest('[data-go],[data-href]'); if (!b) return; try { MoveSfx.select(); } catch (x) {}
-    if (b.dataset.go) go(b.dataset.go); else location.href = b.dataset.href;
+    if (b.dataset.go) go(b.dataset.go); else MoveSweep.go(b.dataset.href);
   });
   btns.forEach((b, i) => b.addEventListener('mouseenter', () => selMenu(i)));
 
@@ -202,19 +212,31 @@
     tr.style.transform = 'translate(' + (wrap.clientWidth / 2 - (c.offsetLeft + c.offsetWidth / 2)) + 'px,-50%)'; if (instant) { void tr.offsetWidth; tr.style.transition = ''; }
     const s = songs[idx], b = best()[s.id], per = s.moves.length / Math.max(10, s.duration) * 60, df = s.level || s.levelAuto || MoveScore.difficulty(s.moves, s.duration), gold = s.moves.filter((m) => m.g).length;
     $('iTitle').textContent = s.title; $('iArtist').textContent = s.artist || '';
-    let dots = ''; for (let k = 1; k <= 4; k++) dots += '<span class="' + (k <= df ? '' : 'off') + '">&#128293;</span>'; $('iArtist').innerHTML = esc(s.artist || '') + '<div class="df">' + dots + ' &nbsp;' + (MoveScore.LEVELS ? MoveScore.LEVELS[df] : '') + '</div>';
+    let dots = ''; for (let k = 1; k <= 4; k++) dots += '<u class="' + (k <= df ? '' : 'off') + '"></u>'; $('iArtist').innerHTML = esc(s.artist || '') + '<div class="df"><span class="dbars">' + dots + '</span> &nbsp;' + (MoveScore.LEVELS ? MoveScore.LEVELS[df] : '') + '</div>';
     const mm = Math.floor(s.duration / 60), ss = String(Math.round(s.duration % 60)).padStart(2, '0');
-    $('iChips').innerHTML = '<span class="chip"><i>BPM</i>' + Math.round(s.bpm) + '</span><span class="chip"><i>Mosse</i>' + s.moves.length + '</span><span class="chip gold"><i>Oro</i>' + gold + '</span><span class="chip"><i>Durata</i>' + mm + ':' + ss + '</span>';
+    const I = { note: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>', clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>', ppl: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.6 0 4.5 2 4.5 5"/></svg>', star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/></svg>', crown: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>' };
+    $('iChips').innerHTML = '<span class="bd" title="BPM">' + I.note + Math.round(s.bpm) + '</span><span class="bd" title="Durata">' + I.clock + mm + ':' + ss + '</span><span class="bd" title="Giocatori">' + I.ppl + '1&ndash;8</span><span class="bd gold" title="Mosse d\'oro">' + I.star + gold + '</span>' + (b ? '<span class="bd gold" title="Record personale">' + I.crown + fmt(b.score) + '</span>' : '');
+    $('info').style.setProperty('--beat', (60 / Math.max(50, Math.min(220, s.bpm || 120))).toFixed(3) + 's');
     if (b) { const st = MoveScore.starsFor(b.score); $('iBest').textContent = fmt(b.score); $('iStars').className = 'stars ' + (st.tier === 'super' ? 'super' : st.tier === 'mega' ? 'mega' : ''); $('iStars').innerHTML = stars(st.stars); }
     else { $('iBest').textContent = '–'; $('iStars').innerHTML = stars(0); $('iStars').className = 'stars'; }
   }
   // sfondo sfocato con la copertina della canzone scelta (dissolvenza tra una e l'altra)
+  const domCache = {};
+  function domColor(s, i, cb) {
+    const fb = () => { const h = (i * 67 + 320) % 360; return [h, 85, 58]; };
+    if (domCache[s.id]) return cb(domCache[s.id]);
+    if (!s.cover) { domCache[s.id] = fb(); return cb(domCache[s.id]); }
+    const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let best = null, bs = 0;
+      for (let k = 0; k < d.length; k += 4) { const r = d[k] / 255, g = d[k + 1] / 255, b = d[k + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); const w = sat * (1 - Math.abs(l - .55)); if (w > bs) { bs = w; let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; best = [Math.round((h * 60 + 360) % 360), 85, 58]; } }
+      domCache[s.id] = best || fb(); } catch (e) { domCache[s.id] = fb(); } cb(domCache[s.id]); }; im.onerror = () => { domCache[s.id] = fb(); cb(domCache[s.id]); }; im.src = s.cover;
+  }
   let cb = 0; function coverBg(s, i) {
+    domColor(s, i, (h) => { document.body.style.setProperty('--sc', 'hsl(' + h[0] + ',' + h[1] + '%,' + h[2] + '%)'); document.body.style.setProperty('--sc2', 'hsl(' + h[0] + ',' + h[1] + '%,32%)'); });
     const a = $('sbg' + cb), b = $('sbg' + (1 - cb)); const bgi = s && s.cover ? 'url(' + s.cover + ')' : 'linear-gradient(135deg,hsl(' + ((i * 67 + 300) % 360) + ',70%,45%),hsl(' + ((i * 67 + 340) % 360) + ',80%,25%))';
     b.style.backgroundImage = bgi; b.classList.add('on'); a.classList.remove('on'); cb = 1 - cb;
   }
   (function bokeh() { const s = $('sbg'); for (let k = 0; k < 16; k++) { const e = document.createElement('i'), z = 1.5 + Math.random() * 4; e.style.cssText = 'left:' + Math.random() * 100 + 'vw;width:' + z + 'vh;height:' + z + 'vh;animation-duration:' + (9 + Math.random() * 12) + 's;animation-delay:-' + Math.random() * 15 + 's;--dx:' + (Math.random() * 10 - 5) + 'vw'; s.insertBefore(e, s.querySelector('.vig')); } })();
-  function play() { const s = songs[idx]; if (!s) return; try { sessionStorage.setItem('mb_song', s.id); } catch (e) {} location.href = 'lobby.html?song=' + encodeURIComponent(s.id); }
+  function play() { const s = songs[idx]; if (!s) return; try { sessionStorage.setItem('mb_song', s.id); } catch (e) {} MoveSweep.go('lobby.html?song=' + encodeURIComponent(s.id)); }
   $('playBtn').addEventListener('click', play);
   window.addEventListener('resize', () => sel(idx, true));
 

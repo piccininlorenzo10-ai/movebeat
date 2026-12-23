@@ -49,3 +49,10 @@ button:disabled, .btn:disabled { opacity:.45; filter:grayscale(.4); box-shadow:n
 #song small { display:block; font-size:.5em; font-style:normal; font-weight:600; color:var(--muted); letter-spacing:.2em; }
 body.phone button { background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%), var(--pc) !important; border:1px solid rgba(255,255,255,.45) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 6px 0 rgba(0,0,0,.35), 0 12px 24px rgba(0,0,0,.3) !important; text-shadow:0 2px 0 rgba(0,0,0,.3); }
 body.phone button:active { transform:translateY(3px); box-shadow:inset 0 2px 6px rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.35) !important; }
+
+/* coerenza e rifiniture: numeri tabulari, luce morbida, feedback bottoni */
+.pt, .pts, .sc, #iBest, #time, .num, [data-num] { font-variant-numeric:tabular-nums; }
+h1, h2, .big-title { text-shadow:0 .4vh 0 rgba(0,0,0,.45), 0 0 2.2vh rgba(255,79,163,.35); }
+.btn, .play, button.pink, button.big { transition:transform .15s cubic-bezier(.2,1.6,.4,1), filter .15s, box-shadow .15s; }
+.btn:hover, .play:hover, button.pink:hover, button.big:hover { transform:scale(1.045); }
+button:not(.btn):not(.play):hover { transition:transform .12s, box-shadow .12s; }
