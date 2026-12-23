@@ -153,10 +153,16 @@
       for (let i = 0; i < al.length; i++) {
         let a = al[i]; if (!a) continue; const q = i * 4;
         if (plate && m.core[i] && plate.ok[i]) { // anche dentro: i pixel IDENTICI allo sfondo vero (alone/macchie di muro) vengono tolti
-          const p3 = i * 3; if (Math.abs(vd[q] - plate.rgb[p3]) < 12 && Math.abs(vd[q + 1] - plate.rgb[p3 + 1]) < 12 && Math.abs(vd[q + 2] - plate.rgb[p3 + 2]) < 12) continue;
+          const p3 = i * 3; if (Math.abs(vd[q] - plate.rgb[p3]) < 16 && Math.abs(vd[q + 1] - plate.rgb[p3 + 1]) < 16 && Math.abs(vd[q + 2] - plate.rgb[p3 + 2]) < 16) continue;
         } else if (plate && !m.core[i] && plate.ok[i]) { // bordo: se il pixel e' uguale allo sfondo vero del video, non e' ballerino
           const p3 = i * 3, dd = Math.max(Math.abs(vd[q] - plate.rgb[p3]), Math.abs(vd[q + 1] - plate.rgb[p3 + 1]), Math.abs(vd[q + 2] - plate.rgb[p3 + 2]));
           if (dd < 20) continue; if (dd < 48) { const u = (dd - 20) / 28; a = a * u * u * (3 - 2 * u); if (a < 2) continue; }
+        }
+        else if (plate && plate.wall && m.core[i] && !plate.ok[i]) { // dentro, sfondo vero ignoto: solo colori praticamente identici al muro (macchie di muro, non vestiti)
+          const w = plate.wall; if (Math.max(Math.abs(vd[q] - w[0]), Math.abs(vd[q + 1] - w[1]), Math.abs(vd[q + 2] - w[2])) < 14) continue;
+        } else if (plate && plate.wall && !m.core[i]) { // bordo dove lo sfondo vero non e' noto: se somiglia al muro del video (colore dominante), si toglie
+          const w = plate.wall, dd = Math.max(Math.abs(vd[q] - w[0]), Math.abs(vd[q + 1] - w[1]), Math.abs(vd[q + 2] - w[2]));
+          if (dd < 22) continue; if (dd < 46) { const u = (dd - 22) / 24; a = a * u * u * (3 - 2 * u); if (a < 2) continue; }
         }
         if (!tint) { o[q] = vd[q]; o[q + 1] = vd[q + 1]; o[q + 2] = vd[q + 2]; }
         else { const l = Math.pow((vd[q] * 0.3 + vd[q + 1] * 0.59 + vd[q + 2] * 0.11) / 255, 0.55), sh = 0.5 + 0.85 * l; o[q] = Math.min(255, tint[0] * sh); o[q + 1] = Math.min(255, tint[1] * sh); o[q + 2] = Math.min(255, tint[2] * sh); }
@@ -234,7 +240,10 @@
         for (let k = 0; k < N; k++) { const s = plateS[k]; if (s[q + 3] && Math.abs(s[q] - r) + Math.abs(s[q + 1] - gg) + Math.abs(s[q + 2] - b) < 60) { n2++; r2 += s[q]; g2 += s[q + 1]; b2 += s[q + 2]; } }
         if (n2 < 3) continue; const p3 = i * 3; rgb[p3] = r2 / n2; rgb[p3 + 1] = g2 / n2; rgb[p3 + 2] = b2 / n2; ok[i] = 1;
       }
-      plateS = []; plate = { rgb, ok }; last.idx = -1; return true;
+      // colore del muro: mediana dei pixel dello sfondo vero nel terzo esterno del fotogramma (poco contrasto = muro uniforme)
+      const hist = [[], [], []]; for (let i = 0; i < W * H; i += 7) { if (!ok[i]) continue; const x = i % W; if (x > W * 0.3 && x < W * 0.7) continue; for (let c = 0; c < 3; c++) hist[c].push(rgb[i * 3 + c]); }
+      let wall = null; if (hist[0].length > 200) { wall = hist.map((h) => { h.sort((a, b) => a - b); return h[h.length >> 1]; }); }
+      plateS = []; plate = { rgb, ok, wall }; last.idx = -1; return true;
     }
     return { draw, addPlateSample, finishPlate, hasPlate: () => !!plate, plateInfo: () => plate ? { ok: plate.ok.reduce((a, b) => a + b, 0) / plate.ok.length } : null };
   }
