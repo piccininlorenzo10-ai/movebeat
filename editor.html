@@ -583,7 +583,7 @@
       }
       URL.revokeObjectURL(v.src);
       if (cancelPose) { // salva quello che c'e': si puo' riprendere dopo
-        if (frames.length > 20) { S.poses = { step, w: v.videoWidth, h: v.videoHeight, frames, nd: ND, partial: true }; S.mask = { w: MW, h: MH, step, data: mdata }; S.poseDirty = true; S.maskDirty = true; poseSay('Analisi fermata a ' + Math.round(frames.length * step) + ' secondi su ' + Math.round(v.duration) + '. Premi di nuovo "Analizza" per riprendere da qui.'); }
+        if (frames.length > 20) { S.dmoves = {}; S.poses = { step, w: v.videoWidth, h: v.videoHeight, frames, nd: ND, partial: true }; S.mask = { w: MW, h: MH, step, data: mdata }; S.poseDirty = true; S.maskDirty = true; poseSay('Analisi fermata a ' + Math.round(frames.length * step) + ' secondi su ' + Math.round(v.duration) + '. Premi di nuovo "Analizza" per riprendere da qui.'); }
         else poseSay('Analisi annullata.');
       }
       else {
@@ -592,7 +592,7 @@
           const ord = mx.map((x, j) => [cn[j] ? x / cn[j] : 9, j]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
           for (const f of frames) if (f.d) { f.d = ord.map((j) => f.d[j]); f.p = f.d[S.dancer || 0] || null; }
         }
-        S.poses = { step, w: v.videoWidth, h: v.videoHeight, frames, nd: ND, partial: false }; if (!(S.dancer < ND)) S.dancer = 0; S.poseDirty = true; dancerUI();
+        S.dmoves = {}; S.poses = { step, w: v.videoWidth, h: v.videoHeight, frames, nd: ND, partial: false }; if (!(S.dancer < ND)) S.dancer = 0; S.poseDirty = true; dancerUI();
         S.mask = { w: MW, h: MH, step, data: mdata }; S.maskDirty = true; showFx();
         poseSay('Fatto: ti ho trovato in ' + found + ' fotogrammi su ' + frames.length + (ND > 1 ? '. Scegli quale ballerino seguire (i numeri sono sul video).' : '') + '. Ora premi "Proponi le mosse" e poi correggi a mano. Ricorda di salvare.');
       }
@@ -606,6 +606,13 @@
     const frames = S.poses.frames.filter((f) => f.p);
     const r = PoseMoves.propose(frames, { hand: $('hand').value, dancer: S.dancer || 0, sens: num('sens', 0.8), bpm: num('bpm', 0) || undefined, offset: num('offset', 0), snap: false });
     S.moves = r.moves.map((m) => ({ id: uid++, t: m.t, g: m.g })); S.sel = null; sortMoves(); counts(); draw();
+    // video con piu' ballerini: proponi subito anche le mosse degli altri (ognuno ha le sue; si correggono cambiando "Chi segui?")
+    S.dmoves = S.dmoves || {}; S.dmoves[S.dancer || 0] = S.moves;
+    if (S.poses.nd > 1) for (let k = 0; k < S.poses.nd; k++) {
+      if (k === (S.dancer || 0)) continue;
+      const fk = S.poses.frames.filter((f) => f.d && f.d[k]).map((f) => Object.assign({}, f, { p: f.d[k] })); if (fk.length < 5) continue;
+      try { const rk = PoseMoves.propose(fk, { hand: $('hand').value, dancer: k, sens: num('sens', 0.8), bpm: num('bpm', 0) || undefined, offset: num('offset', 0), snap: false }); S.dmoves[k] = rk.moves.map((m) => ({ id: uid++, t: m.t, g: m.g })).sort((a, b) => a.t - b.t); } catch (e) {}
+    }
     poseSay('Proposte ' + r.moves.length + ' mosse (mano ' + (r.hand === 'right' ? 'destra' : r.hand === 'left' ? 'sinistra' : 'tutte e due') + '). Le d\'oro sono i movimenti più forti. Se sono troppe o poche muovi "Quante mosse" e riprova; poi "Aggancia ai battiti" se vuoi.');
   });
   S.dancer = 0;
@@ -614,9 +621,10 @@
     for (let k = 0; k < nd; k++) { const b = document.createElement('button'); b.textContent = 'Ballerino ' + (k + 1); if (k === S.dancer) b.className = 'pink'; b.addEventListener('click', () => selectDancer(k)); box.appendChild(b); }
   }
   function selectDancer(k) {
-    if (!S.poses || !S.poses.frames) return; S.dancer = k;
+    if (!S.poses || !S.poses.frames) return; S.dmoves = S.dmoves || {}; S.dmoves[S.dancer || 0] = S.moves; S.dancer = k;
+    if (S.dmoves[k]) { S.moves = S.dmoves[k]; S.sel = null; sortMoves(); counts(); draw(); }
     for (const f of S.poses.frames) if (f.d) f.p = f.d[k] || null;
-    S.poseDirty = true; dancerUI(); poseSay('Segui il ballerino ' + (k + 1) + '. Ora premi "Proponi le mosse".');
+    S.poseDirty = true; dancerUI(); poseSay('Ora modifichi le mosse del ballerino ' + (k + 1) + (S.dmoves[k] ? ' (le sue mosse sono già qui sotto)' : '. Premi "Proponi le mosse"') + '. Ogni ballerino ha le sue; al gioco ogni giocatore sceglie chi ballare.');
   }
   // ---- guanto colorato: sceglie il colore cliccando sul video, poi trova da solo il ballerino e la mano ----
   S.glove = null; let picking = false;
@@ -718,12 +726,17 @@
   }
 
   // ---------------- salvataggio ----------------
+  function dmovesOut() {
+    const nd = S.poses && S.poses.nd > 1 ? S.poses.nd : 0; if (!nd) return null; S.dmoves = S.dmoves || {}; S.dmoves[S.dancer || 0] = S.moves; const out = [];
+    for (let k = 0; k < nd; k++) out.push((S.dmoves[k] || (k === (S.dancer || 0) ? S.moves : [])).map((m) => ({ t: m.t, g: m.g ? 1 : 0 })));
+    return out.every((a) => a.length) ? out : null;
+  }
   function currentChoreo() {
     return {
       id: S.id || MoveStore.newId(),
       title: $('title').value.trim() || 'Senza titolo', artist: $('artist').value.trim(),
       bpm: num('bpm', 100), offset: num('offset', 0), duration: Math.round(S.duration * 100) / 100,
-      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), fx: S.fx, hand: $('hand').value, introEnd: (parseFloat($('introEnd').value) > 0 ? +parseFloat($('introEnd').value).toFixed(2) : 0), lyrics: $('lyr').value.trim(), level: +$('level').value || 0, levelAuto: MoveScore.difficulty(S.moves, S.duration, S.poses),
+      moves: S.moves.map((m) => ({ t: m.t, g: m.g ? 1 : 0 })), dancer: S.dancer || 0, nd: (S.poses && S.poses.nd > 1) ? S.poses.nd : 1, dmoves: dmovesOut(), fx: S.fx, hand: $('hand').value, introEnd: (parseFloat($('introEnd').value) > 0 ? +parseFloat($('introEnd').value).toFixed(2) : 0), lyrics: $('lyr').value.trim(), level: +$('level').value || 0, levelAuto: MoveScore.difficulty(S.moves, S.duration, S.poses),
       hasAudio: !!S.audioBlob, isVideo: !!S.isVideo, audioName: S.audioName, createdAt: Date.now(),
     };
   }
@@ -913,7 +926,7 @@
     const c = await MoveStore.get(id); if (!c) return;
     au.pause(); S.id = c.id; S.moves = c.moves.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); S.sel = null; S.audioDirty = false; S.icons = (await MoveStore.getIcons(c.id)) || {}; icUpdate();
     $('title').value = c.title || ''; $('artist').value = c.artist || ''; $('bpm').value = c.bpm; $('offset').value = c.offset; counts();
-    $('introEnd').value = c.introEnd || ''; $('lyr').value = c.lyrics || ''; lyUpdate(); introUpdate(); $('hand').value = c.hand || 'right'; $('level').value = String(c.level || 0); lvUpdate(); S.dancer = c.dancer || 0; S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
+    $('introEnd').value = c.introEnd || ''; $('lyr').value = c.lyrics || ''; lyUpdate(); introUpdate(); $('hand').value = c.hand || 'right'; $('level').value = String(c.level || 0); lvUpdate(); S.dancer = c.dancer || 0; S.dmoves = {}; if (c.dmoves) c.dmoves.forEach((a, k) => { S.dmoves[k] = k === S.dancer ? S.moves : a.map((m) => ({ id: uid++, t: m.t, g: m.g ? 1 : 0 })); }); S.cover = c.cover || null; S.poses = (await MoveStore.getPose(c.id)) || null; S.poseDirty = false; S.mask = (await MoveStore.getMask(c.id)) || null; S.maskDirty = false; dancerUI(); setBg((await MoveStore.getBg(c.id)) || null); S.bgDirty = false;
     S.fx = Object.assign({ scene: '0:0', mirror: true, glow: true, dupes: 0, tint: 0 }, c.fx || {}); writeFx();
     const blob = await MoveStore.getAudio(c.id);
     if (blob) { try { await loadBlob(blob, c.audioName); say('Aperta: "' + c.title + '".', 'ok'); } catch (e) { say(e.message, 'err'); } }

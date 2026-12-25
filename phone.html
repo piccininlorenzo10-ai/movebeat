@@ -13,7 +13,7 @@
   #jsel { width:100%; text-align:center; } .jlab { font-size:13px; opacity:.75; font-weight:700; margin-bottom:6px; } .jrow { display:flex; align-items:center; gap:10px; justify-content:center; } .jbox { flex:1; max-width:210px; min-height:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:rgba(255,255,255,.07); border-radius:16px; padding:8px; } #jpv { max-width:170px; max-height:64px; object-fit:contain; } #jname { font-weight:800; font-size:15px; }
   .col { display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:360px; }
   h1 { margin:0; font-size:36px; font-style:italic; letter-spacing:1px; text-shadow:0 3px 0 #0006; }
-  h1 span { color:var(--pink); }
+  h1 span { color:var(--pink); } button.pink { background:var(--pink) !important; color:#fff !important; }
   p { margin:0; color:var(--muted); font-size:16px; line-height:1.4; }
   label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; text-align:left; width:100%; }
   input { width:100%; font-size:22px; padding:13px 16px; border-radius:16px; border:3px solid #fff3; background:#0003; color:#fff; text-align:center; }
@@ -46,6 +46,7 @@
   <div id="name"></div>
   <div id="bar"><i id="barfill"></i></div>
   <div id="jsel"><div class="jlab">Il tuo stile dei giudizi</div><div class="jrow"><button id="jprev" class="small">&#9664;</button><div class="jbox"><img id="jpv" alt=""><div id="jname"></div></div><button id="jnext" class="small">&#9654;</button></div></div>
+  <div id="dsel" style="display:none;width:100%"><div class="jlab">Chi vuoi ballare?</div><div id="dbtn" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div></div>
   <div id="status">Collegato.</div>
   <p>Tieni lo schermo acceso e il telefono in mano. Per uscire chiudi la pagina.</p>
 </div>
@@ -56,6 +57,13 @@
 <script src="jstyles.js"></script>
 <script src="relay.js"></script>
 <script>
+  let dND = 0, dSel = -1;
+  function drawDancers() {
+    const box = document.getElementById('dsel'), row = document.getElementById('dbtn'); if (!box) return;
+    box.style.display = dND ? 'block' : 'none'; row.innerHTML = '';
+    for (let k = 0; k < dND; k++) { const b = document.createElement('button'); b.className = 'small' + (k === dSel ? ' pink' : ''); b.textContent = 'Ballerino ' + (k + 1); b.style.minWidth = '110px'; b.onclick = () => { dSel = k; try { window.__me.setDancer(k); } catch (e) {} drawDancers(); }; row.appendChild(b); }
+  }
+
 (function () {
   const $ = (id) => document.getElementById(id);
   const qs = new URLSearchParams(location.search);
@@ -85,6 +93,8 @@
       me = await MoveRelay.join({
         code: $('code').value, name, style: MoveJudge.get(),
         onBuzz: (ms) => { if (navigator.vibrate) navigator.vibrate(ms); },
+        onMeta: (m) => { dND = m && m.nd > 1 ? m.nd : 0; drawDancers(); },
+        onDancer: (k) => { dSel = k; drawDancers(); },
         onStatus: (on) => { connected = on; if (!on) { $('status').textContent = 'Connessione persa, riprovo...'; } },
       });
     } catch (e) {
@@ -93,6 +103,7 @@
       return;
     }
     document.documentElement.style.setProperty('--pc', me.color);
+    window.__me = me;
     $('name').textContent = me.name;
     $('join').style.display = 'none';
     $('play').style.display = 'flex';

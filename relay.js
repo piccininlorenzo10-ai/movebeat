@@ -55,7 +55,7 @@
     d.ref(root + '/players').on('value', (s) => {
       const v = s.val() || {};
       lastList = Object.keys(v)
-        .map((id) => ({ id, name: String(v[id].name || 'Giocatore'), color: v[id].color || COLORS[0], t: v[id].t || 0, style: String(v[id].style || '') }))
+        .map((id) => ({ id, name: String(v[id].name || 'Giocatore'), color: v[id].color || COLORS[0], t: v[id].t || 0, style: String(v[id].style || ''), dancer: typeof v[id].dancer === 'number' ? v[id].dancer : -1 }))
         .sort((a, b) => (a.t - b.t) || (a.id < b.id ? -1 : 1))
         .slice(0, MAX_PLAYERS);
       opts.onPlayers(lastList);
@@ -79,6 +79,9 @@
         const ids = pid == null ? lastList.map((p) => p.id) : [pid];
         ids.forEach((id) => d.ref(root + '/buzz/' + id).set({ t: Date.now(), ms: ms || 80 }));
       },
+      // informazioni sulla canzone per i telefoni (es. quanti ballerini ci sono nel video) e scelta del ballerino fatta dallo schermo
+      setMeta(obj) { try { d.ref(root + '/meta').set(obj); } catch (e) {} },
+      setDancer(pid, k) { try { d.ref(root + '/players/' + pid).update({ dancer: k }); } catch (e) {} },
       close() {
         hostRef.remove();
       },
@@ -129,9 +132,13 @@
       if (opts.onStatus) opts.onStatus(on);
     });
 
+    // ballerino scelto (dal telefono o dallo schermo) e informazioni sul video
+    d.ref(root + '/meta').on('value', (s) => { if (opts.onMeta) opts.onMeta(s.val() || {}); });
+    d.ref(root + '/players/' + pid + '/dancer').on('value', (s) => { const v = s.val(); if (opts.onDancer && typeof v === 'number') opts.onDancer(v); });
     let n = 0;
     return {
       pid, name, color,
+      setDancer(k) { try { meRef.update({ dancer: k | 0 }); } catch (e) {} },
       send(samples, e) { motionRef.set({ s: samples, e, n: ++n }); },
       setStyle(id) { style = String(id || '').slice(0, 20); try { meRef.update({ style }); } catch (e) {} },
     };

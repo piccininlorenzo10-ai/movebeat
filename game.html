@@ -60,6 +60,12 @@
   #ovStart { background:radial-gradient(ellipse at 50% 40%,#3a0c6acc,#0a0226ee 75%); white-space:pre-line; } #ovStart #sTitle { font-size:min(5vw,7.5vh); text-shadow:0 .5vh 0 #0009; }
   #ovStart .btn { animation:pp 1.1s ease-in-out infinite; } @keyframes pp { 50% { transform:scale(1.07); } }
   .skeys { color:var(--muted); font-size:min(1.4vw,2.2vh); opacity:.8; } .skeys summary { cursor:pointer; list-style:none; } .skeys summary::-webkit-details-marker { display:none; } .skeys div { margin-top:.6vh; }
+  /* scelta del ballerino */
+  #pick { width:min(92vw,1100px); margin:1vh 0; } #pick h3 { margin:0 0 1vh; font-size:min(3vw,4.4vh); font-style:italic; text-shadow:0 0 2vh #ff4fa388; }
+  .pplay { display:flex; gap:.8vw; justify-content:center; flex-wrap:wrap; margin-bottom:1.2vh; } .pp { font:inherit; color:#fff; border:2px solid #ffffff33; background:#ffffff14; border-radius:99px; padding:.5vh 1.4vw .5vh .5vw; display:flex; align-items:center; gap:.6vw; cursor:pointer; font-weight:800; transition:transform .15s; } .pp i { width:3.4vh; height:3.4vh; border-radius:50%; background:var(--c); display:grid; place-items:center; font-style:normal; } .pp.on { border-color:var(--c); box-shadow:0 0 2vh var(--c); transform:scale(1.08); background:#ffffff26; }
+  .pcards { display:flex; gap:1.4vw; justify-content:center; flex-wrap:wrap; } .pc { width:min(15vw,22vh); background:#ffffff14; border:3px solid #ffffff2a; border-radius:2vh; padding:.8vh; cursor:pointer; position:relative; transition:transform .18s cubic-bezier(.2,1.6,.4,1), box-shadow .18s; backdrop-filter:blur(6px); } .pc:hover { transform:translateY(-.8vh) scale(1.05); } .pc.mine { border-color:var(--c); box-shadow:0 0 3vh var(--c); transform:scale(1.06); } .pc img { width:100%; aspect-ratio:260/340; object-fit:cover; border-radius:1.4vh; display:block; background:#1a0a3a; } .pc b { display:block; margin-top:.5vh; font-size:min(1.6vw,2.4vh); } .who { display:flex; gap:.3vw; justify-content:center; min-height:3.2vh; } .who u { text-decoration:none; width:3vh; height:3vh; border-radius:50%; display:grid; place-items:center; font-weight:900; font-size:1.8vh; box-shadow:0 0 1vh #0008; }
+  #ovStart.multi { justify-content:flex-start; padding-top:2vh; overflow:auto; } #ovStart.multi .slogo { height:11vh; width:auto; } #ovStart.multi #sTitle { font-size:min(3.6vw,5.4vh); margin:0; } #ovStart.multi p { margin:.3vh 0; font-size:min(1.4vw,2.2vh); } #ovStart.multi .skeys { display:none; } #ovStart.multi .pc { width:min(13vw,19vh); }
+  #pick small { display:block; margin-top:1vh; color:var(--muted); font-size:min(1.2vw,1.9vh); }
   /* risultati: festa */
   .pod .pt, .flag .sc, #lyr, .stt b { font-variant-numeric:tabular-nums; } .pod .pt { min-width:5ch; text-align:center; text-shadow:0 .4vh 0 #0008, 0 0 2vh #ffb40088; }
   .sbar { width:88%; height:1.2vh; border-radius:99px; background:#ffffff1f; overflow:hidden; box-shadow:inset 0 .2vh .4vh #0006; } .sbar i { display:block; height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg,var(--c),#ffd21f); box-shadow:0 0 1.4vh var(--c); transition:width 2.2s cubic-bezier(.2,.8,.2,1); }
@@ -113,7 +119,7 @@
 <div id="intro"></div><div id="lyr"><div class="l1"></div><div class="l2"></div></div>
 <div id="keys"></div>
 
-<div class="ov on" id="ovStart"><img class="slogo" src="logo.png" alt="MoveBeat"><h2 id="sTitle">Caricamento...</h2><p id="sInfo"></p><button class="btn" id="goBtn" disabled>Comincia</button><p>oppure premi <b>Invio</b></p><details class="skeys"><summary>Tasti utili</summary><div id="sKeys"></div></details></div>
+<div class="ov on" id="ovStart"><img class="slogo" src="logo.png" alt="MoveBeat"><h2 id="sTitle">Caricamento...</h2><p id="sInfo"></p><div id="pick"></div><button class="btn" id="goBtn" disabled>Comincia</button><p>oppure premi <b>Invio</b></p><details class="skeys"><summary>Tasti utili</summary><div id="sKeys"></div></details></div>
 <div class="ov" id="ovPause"><h2>Pausa</h2><button class="btn" id="resBtn">Continua</button><button class="btn alt" id="quitBtn">Esci</button></div>
 <div class="ov" id="ovEnd"><h2>Fine della canzone</h2><div id="record"></div><div id="podium"></div><div style="display:flex;gap:2vw"><button class="btn" id="againBtn">Rigioca</button><button class="btn alt" id="nextBtn">Prossima canzone</button><button class="btn alt" id="homeBtn">Altre canzoni</button></div></div>
 
@@ -150,16 +156,25 @@
     try { poses = await MoveStore.getPose(id); mask = await MoveStore.getMask(id); } catch (e) {}
     vid.src = URL.createObjectURL(blob); vid.load();
     await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error('Non riesco a leggere il video.')); });
-    moves = choreo.moves.slice().sort((a, b) => a.t - b.t).map((m, i) => ({ i, t: m.t, g: m.g ? 1 : 0, done: false, best: -1, bestPk: 0 }));
-    // mosse attaccate (distanza < 0,4 s, almeno 3 di fila): se manca il colpo, conta anche l'energia del movimento
-    for (let i = 0, s = 0; i < moves.length; i++) { if (i === moves.length - 1 || moves[i + 1].t - moves[i].t >= 0.4) { if (i - s + 1 >= 3) for (let k = s; k <= i; k++) moves[k].chain = true; s = i + 1; } }
-    INTRO_END = choreo.introEnd > 0 ? choreo.introEnd : Math.max(0, (moves.length ? moves[0].t : 0) - 1.2); LYR = MoveLyrics.parse(choreo.lyrics); lyrIdx = -2;
+    ND = (choreo.dmoves && choreo.dmoves.length > 1 && poses && poses.nd > 1) ? choreo.dmoves.length : 1; DEF = Math.min(ND - 1, choreo.dancer || 0);
+    SETS = []; for (let k = 0; k < ND; k++) SETS.push(mkMoves(ND > 1 ? choreo.dmoves[k] : choreo.moves));
+    moves = SETS[DEF];
+    INTRO_END = choreo.introEnd > 0 ? choreo.introEnd : Math.max(0, Math.min(...SETS.map((S2) => (S2.length ? S2[0].t : 0))) - 1.2); LYR = MoveLyrics.parse(choreo.lyrics); lyrIdx = -2;
     $('title').innerHTML = esc(choreo.title) + '<small>' + esc(choreo.artist || '') + '</small>';
     try { bestSong = (JSON.parse(localStorage.getItem('mb_best') || '{}')[id]) || null; } catch (e) {}
     MIRROR = !(choreo.fx && choreo.fx.mirror === false);
-    try { const hi = handInfo().arms, W = hi === 'both' ? [15, 16] : hi === 'left' ? [15] : [16], R = MoveFlow.refDirections(poses, moves, W); moves.forEach((m, i) => (m.ref = R[i])); } catch (e) {}
-    makePictos();
-    try { const ic = await MoveStore.getIcons(id); if (ic) await useIcons(ic); } catch (e) {}
+    const origP = ND > 1 ? poses.frames.map((f) => f.p) : null; let icons = null; try { icons = await MoveStore.getIcons(id); } catch (e) {}
+    PICS = [];
+    for (let k = 0; k < ND; k++) {
+      moves = SETS[k]; PIC.length = 0;
+      if (ND > 1) poses.frames.forEach((f) => { f.p = (f.d && f.d[k]) || null; }); // le pose di questo ballerino
+      try { const hi = handInfo().arms, W = hi === 'both' ? [15, 16] : hi === 'left' ? [15] : [16], R = MoveFlow.refDirections(poses, moves, W); moves.forEach((m, i) => (m.ref = R[i])); } catch (e) {}
+      makePictos();
+      if (icons && k === DEF) { try { await useIcons(icons); } catch (e) {} } // le icone fatte dall'editor valgono per il ballerino principale
+      PICS[k] = PIC.slice();
+    }
+    if (origP) poses.frames.forEach((f, i) => { f.p = origP[i]; });
+    activate(DEF);
     if (mask && bgEl) await buildPlate();
   }
   // sfondo vero del video: serve a ritagliare meglio il ballerino (niente alone grigio intorno)
@@ -175,17 +190,19 @@
   }
 
   // ---------- giocatori ----------
-  function mkPlayer(p) { return { id: p.id, name: p.name || 'Giocatore', color: p.color || '#ff4fa3', style: p.style || '', lat: p.lat || 0, run: null, shown: 0, tr: null, el: null }; }
+  function mkPlayer(p) { return { dc: p.dancer, dn: 0, id: p.id, name: p.name || 'Giocatore', color: p.color || '#ff4fa3', style: p.style || '', lat: p.lat || 0, run: null, shown: 0, tr: null, el: null }; }
   function setupPlayers() {
     try { (JSON.parse(sessionStorage.getItem('mb_players') || '[]')).forEach((x) => x.style && MoveJudge.preload(x.style)); } catch (e) {}
     let list = []; try { list = JSON.parse(sessionStorage.getItem('mb_players') || '[]'); } catch (e) {}
     const kb = !list.length;
     if (kb) list = [{ id: 'kb1', name: 'Tastiera', color: '#ff4fa3', lat: 0 }];
     players = list.slice(0, 8).map(mkPlayer);
-    for (const p of players) { p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) }); }
+    players.forEach((p, i) => { p.dn = (typeof p.dc === 'number' && p.dc >= 0 && p.dc < ND) ? p.dc : (ND > 1 ? i % ND : 0); });
+    for (const p of players) { p.run = MoveScore.createRun(MV(p)); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) }); }
     $('keys').textContent = kb ? 'Prova da tastiera: Spazio o 1-8 = colpo' : '';
     let code = null; try { code = sessionStorage.getItem('mb-room'); } catch (e) {}
-    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: onRoomPlayers, onSamples: handleSamples }); } catch (e) { $('keys').textContent = e.message; } }
+    if (code && !kb) { try { room = MoveRelay.host({ code, onPlayers: onRoomPlayers, onSamples: handleSamples }); if (ND > 1) room.setMeta({ nd: ND }); } catch (e) { $('keys').textContent = e.message; } }
+    activate(players[0] ? players[0].dn : DEF); if (ND > 1) { $('ovStart').classList.add('multi'); pickP = buildPick().catch(() => {}); }
     renderFlags(); renderMeter();
   }
   // chi si scollega esce dallo schermo ma resta in classifica; chi entra dopo parte da 0 punti e gioca
@@ -193,12 +210,14 @@
     if (state === 'loading' || state === 'end') return;
     const ids = new Set(list.map((x) => x.id)); let changed = false;
     for (const p of players) { const gone = !ids.has(p.id); if (gone !== !!p.gone) { p.gone = gone; changed = true; } }
+    for (const x of list) { const q = players.find((p) => p.id === x.id); if (q && state === 'ready' && ND > 1 && typeof x.dancer === 'number' && x.dancer >= 0 && x.dancer < ND && x.dancer !== q.dn) { assignDancer(q, x.dancer, true); changed = true; } }
     for (const x of list) { const q = players.find((p) => p.id === x.id); if (q && x.style && q.style !== x.style) { q.style = x.style; try { MoveJudge.preload(x.style); } catch (e) {} } }
     for (const x of list) {
       if (players.filter((q) => !q.gone).length >= 8 || players.some((p) => p.id === x.id)) continue;
       const known = players.filter((p) => p.lat).map((p) => p.lat), lat = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : 0;
       const p = mkPlayer({ id: x.id, name: x.name, color: x.color, style: x.style, lat });
-      p.run = MoveScore.createRun(moves); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) });
+      p.dn = (typeof x.dancer === 'number' && x.dancer >= 0 && x.dancer < ND) ? x.dancer : (ND > 1 ? players.length % ND : 0);
+      p.run = MoveScore.createRun(MV(p)); p.tr = MoveMotion.tracker({ sens: SENS, refr: 110, onPeak: (t, v) => onHit(p, t, v) });
       players.push(p); changed = true;
     }
     if (changed) { renderFlags(); renderMeter(); }
@@ -223,17 +242,17 @@
   function handleSamples(pid, b) { const p = players.find((x) => x.id === pid); if (!p || p.gone) return; const now = performance.now(); for (const s of b.s) { const tt = now - (b.e - s[0]); p.tr.feed(tt, s[1], s[2], s[3]); (p.eh = p.eh || []).push([videoTimeAt(tt - p.lat), p.tr.e]); if (s.length > 4) { (p.vh = p.vh || []).push([videoTimeAt(tt - p.lat), s[4]]); } } if (p.eh && p.eh.length > 400) p.eh.splice(0, p.eh.length - 300); if (p.vh && p.vh.length > 400) p.vh.splice(0, p.vh.length - 300); }
   function onHit(p, perfT, strength) {
     if (state !== 'play' || p.gone) return;
-    const tp = videoTimeAt(perfT - p.lat) - AV / 1000;
-    if (tp < INTRO_END - 0.05 && !(moves.length && Math.abs(moves[0].t - tp) <= WIN)) return; // intro: nessun punto, nessuna penale
+    const tp = videoTimeAt(perfT - p.lat) - AV / 1000, MS = MV(p);
+    if (tp < INTRO_END - 0.05 && !(MS.length && Math.abs(MS[0].t - tp) <= WIN)) return; // intro: nessun punto, nessuna penale
     // picchi piccoli rispetto alla forza abituale di questo giocatore (ultimi 4 s) sono movimento di accompagnamento: non contano ne' costano
     const pk = (p.pk = (p.pk || []).filter((x) => x[0] > tp - 4)); pk.push([tp, strength]); let pmax = 0; for (const x of pk) if (x[1] > pmax) pmax = x[1];
     if (pk.length > 6 && strength < pmax * 0.4) return;
     // anti-scossone: se in 1 secondo arrivano molti piu' colpi delle mosse previste in quel punto, i colpi in piu' sono scossoni a caso (oltre 7 al secondo nessuno umano balla cosi'): nessun punto e penale doppia
     const rec = (p.recent = (p.recent || []).filter((x) => x > tp - 1)); rec.push(tp);
-    let nearby = 0; for (const mm of moves) if (Math.abs(mm.t - tp) <= 0.5) nearby++;
+    let nearby = 0; for (const mm of MS) if (Math.abs(mm.t - tp) <= 0.5) nearby++;
     if (rec.length > Math.min(7, nearby * 2 + 2)) { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); p.run.penalize(2); p.target = p.run.score; return; }
     let best = null, bd = 9;
-    for (const m of moves) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
+    for (const m of MS) { const d = Math.abs(m.t - tp); if (d < bd) { bd = d; best = m; } }
     // colpo a vuoto: i primi 8 ogni 3 secondi sono gratis (chi balla muove il telefono anche tra una mossa e l'altra), poi costano punti
     const stray = () => { const L = (p.stray = (p.stray || []).filter((x) => x > tp - 3)); L.push(tp); if (L.length > 8) { p.run.penalize(); p.target = p.run.score; } };
     if (!best || bd > WIN) { stray(); return; }
@@ -276,11 +295,50 @@
   }
   function gold() { const e = $('goldflash'); e.style.opacity = 1; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); e.style.transition = 'opacity .9s'; setTimeout(() => { e.style.opacity = 0; }, 650); }
   function closeWindows(vt) {
-    for (const m of moves) { if (m.done || vt < m.t + WIN + 0.02) continue; m.done = true; for (const p of players) if (!p.gone) finalize(p, m); }
+    for (const S2 of SETS) for (const m of S2) { if (m.done || vt < m.t + WIN + 0.02) continue; m.done = true; for (const p of players) if (!p.gone && MV(p) === S2) finalize(p, m); }
   }
 
   // ---------- pittogrammi (figurine dalle pose salvate) ----------
-  const PIC = [];
+  const PIC = []; let PICS = [], SETS = [], ND = 1, DEF = 0;
+  function mkMoves(arr) {
+    const ms = arr.slice().sort((a, b) => a.t - b.t).map((m, i) => ({ i, t: m.t, g: m.g ? 1 : 0, done: false, best: -1, bestPk: 0 }));
+    // mosse attaccate (distanza < 0,4 s, almeno 3 di fila): se manca il colpo, conta anche l'energia del movimento
+    for (let i = 0, s = 0; i < ms.length; i++) { if (i === ms.length - 1 || ms[i + 1].t - ms[i].t >= 0.4) { if (i - s + 1 >= 3) for (let k = s; k <= i; k++) ms[k].chain = true; s = i + 1; } }
+    return ms;
+  }
+  function MV(p) { return SETS[p.dn] || moves; }
+  function activate(k) { if (!SETS[k]) return; moves = SETS[k]; if (PICS[k]) PIC.splice(0, PIC.length, ...PICS[k]); } // il binario mostra le mosse di un ballerino
+  function assignDancer(p, k, fromPhone) {
+    p.dn = k; p.run = MoveScore.createRun(MV(p)); p.target = 0; if (!fromPhone && room) { try { room.setDancer(p.id, k); } catch (e) {} }
+    const first = players.find((q) => !q.gone); if (first) activate(first.dn); try { drawPick(); } catch (e) {}
+  }
+  // ---------- scelta del ballerino (solo se nel video ce ne sono piu' di uno) ----------
+  let pickActive = 0, pickThumbs = [], pickP = null;
+  async function buildPick() {
+    const dur = vid.duration || choreo.duration || 0, fr = poses.frames; pickThumbs = [];
+    for (let k = 0; k < ND; k++) {
+      let best = null; for (let i = Math.floor(fr.length * 0.3); i < fr.length && !best; i++) { const q = fr[i].d && fr[i].d[k]; if (q && q.filter((a) => a[2] > 0.3).length > 20) best = { i, q }; }
+      if (!best) for (let i = 0; i < fr.length && !best; i++) { const q = fr[i].d && fr[i].d[k]; if (q && q.filter((a) => a[2] > 0.3).length > 12) best = { i, q }; }
+      const c = document.createElement('canvas'); c.width = 260; c.height = 340; const g = c.getContext('2d'); g.fillStyle = '#1a0a3a'; g.fillRect(0, 0, 260, 340);
+      if (best) {
+        await new Promise((res) => { const f = () => { vid.removeEventListener('seeked', f); res(); }; vid.addEventListener('seeked', f); vid.currentTime = Math.min(dur - 0.1, best.i * poses.step); setTimeout(res, 800); });
+        const pts = best.q.filter((a) => a[2] > 0.3), xs = pts.map((a) => a[0]), ys = pts.map((a) => a[1]);
+        const vw = vid.videoWidth, vh = vid.videoHeight, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        let cw = (x1 - x0) * vw * 1.5, ch = (y1 - y0) * vh * 1.35; const ar = 260 / 340; if (cw / ch > ar) ch = cw / ar; else cw = ch * ar;
+        const cx = (x0 + x1) / 2 * vw, cy = (y0 + y1) / 2 * vh; g.drawImage(vid, cx - cw / 2, cy - ch / 2, cw, ch, 0, 0, 260, 340);
+      }
+      pickThumbs.push(c.toDataURL('image/jpeg', 0.85));
+    }
+    vid.currentTime = 0; drawPick();
+  }
+  function drawPick() {
+    const box = $('pick'); if (!box || ND < 2) return; const act = players.filter((p) => !p.gone); if (pickActive >= act.length) pickActive = 0; const cur = act[pickActive];
+    let h = '<h3>Scegli chi vuoi ballare!</h3><div class="pplay">' + act.map((p, i) => '<button data-p="' + i + '" class="pp' + (i === pickActive ? ' on' : '') + '" style="--c:' + p.color + '"><i>' + esc((p.name || '?')[0].toUpperCase()) + '</i>' + esc(p.name) + '</button>').join('') + '</div><div class="pcards">';
+    for (let k = 0; k < ND; k++) { const who = act.filter((p) => p.dn === k); h += '<div class="pc' + (cur && cur.dn === k ? ' mine' : '') + '" data-k="' + k + '" style="--c:' + (cur ? cur.color : '#ff4fa3') + '"><img src="' + (pickThumbs[k] || '') + '" alt=""><b>Ballerino ' + (k + 1) + '</b><span class="who">' + who.map((p) => '<u style="background:' + p.color + '">' + esc((p.name || '?')[0].toUpperCase()) + '</u>').join('') + '</span></div>'; }
+    box.innerHTML = h + '</div><small>Tocca il tuo nome, poi il ballerino. Sul telefono puoi sceglierlo anche da solo. Frecce &larr; &rarr; per cambiare.</small>';
+    box.querySelectorAll('.pp').forEach((b) => (b.onclick = () => { pickActive = +b.dataset.p; drawPick(); }));
+    box.querySelectorAll('.pc').forEach((b) => (b.onclick = () => { if (!cur) return; assignDancer(cur, +b.dataset.k); pickActive = (pickActive + 1) % act.length; try { MoveSfx.star(2); } catch (e) {} drawPick(); }));
+  }
   function poseAt(t) {
     if (!poses) return null; const FR = poses.frames, x = Math.max(0, Math.min(FR.length - 1, t / poses.step)), i0 = Math.floor(x), i1 = Math.min(FR.length - 1, i0 + 1), u = x - i0, A = FR[i0], B = FR[i1];
     if (!A || !A.p) return null; return B && B.p ? A.p.map((a, k) => [a[0] + (B.p[k][0] - a[0]) * u, a[1] + (B.p[k][1] - a[1]) * u, Math.min(a[2], B.p[k][2])]) : A.p;
@@ -456,7 +514,7 @@
 
   // ---------- flusso ----------
   async function begin() {
-    if (state !== 'ready') return; state = 'count'; if (bgEl && bgEl.play) bgEl.play().catch(() => {}); $('ovStart').classList.remove('on');
+    if (state !== 'ready') return; if (pickP) await pickP; state = 'count'; if (bgEl && bgEl.play) bgEl.play().catch(() => {}); $('ovStart').classList.remove('on');
     const el = $('count'), n = $('countN'); el.classList.add('on');
     for (const k of ['3', '2', '1']) { n.textContent = k; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; MoveSfx.count(); await new Promise((r) => setTimeout(r, 900)); }
     MoveSfx.go(); n.textContent = 'Via!'; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
@@ -468,10 +526,10 @@
   function runStats(p) {
     const pctOf = { PERFETTO: 95, SUPER: 78, BENE: 52, OK: 22, X: 0, ORO: 100 }, by = {}; let sum = 0;
     for (const e of p.run.log) { by[e.i] = e; sum += pctOf[e.key] != null ? pctOf[e.key] : 0; }
-    let combo = 0, best = 0; for (let i = 0; i < moves.length; i++) { const e = by[i]; if (e && !e.miss && e.key !== 'OK') { combo++; if (combo > best) best = combo; } else combo = 0; }
+    let combo = 0, best = 0; const MS = MV(p); for (let i = 0; i < MS.length; i++) { const e = by[i]; if (e && !e.miss && e.key !== 'OK') { combo++; if (combo > best) best = combo; } else combo = 0; }
     const cnt = { PERFETTO: 0, SUPER: 0, BENE: 0, OK: 0, X: 0 }; for (const e of p.run.log) { const k = e.key === 'ORO' ? 'PERFETTO' : e.key; if (cnt[k] != null) cnt[k]++; }
-    cnt.X += Math.max(0, moves.length - p.run.log.length);
-    return { prec: Math.round(sum / Math.max(1, moves.length)), combo: best, cnt };
+    cnt.X += Math.max(0, MS.length - p.run.log.length);
+    return { prec: Math.round(sum / Math.max(1, MS.length)), combo: best, cnt };
   }
   function statsHtml(p) { const s = runStats(p); return '<div class="stt"><span><b>' + s.prec + '%</b>precisione</span><span><b>' + s.combo + '</b>combo max</span></div><div class="jc"><u class="a">' + s.cnt.PERFETTO + '</u><u class="b">' + s.cnt.SUPER + '</u><u class="c">' + s.cnt.BENE + '</u><u class="d">' + s.cnt.OK + '</u><u class="e">' + s.cnt.X + '</u></div>'; }
   // festa: il punteggio sale, la barra si riempie, le stelle si accendono una alla volta con scintille e coriandoli
@@ -504,6 +562,7 @@
   $('goBtn').addEventListener('click', begin); $('resBtn').addEventListener('click', () => pause(false)); $('quitBtn').addEventListener('click', () => MoveSweep.go('home.html#songs'));
   $('againBtn').addEventListener('click', () => location.reload()); $('nextBtn').addEventListener('click', () => MoveSweep.go('home.html#songs')); $('homeBtn').addEventListener('click', () => MoveSweep.go('home.html#songs'));
   document.addEventListener('keydown', (e) => {
+    if (state === 'ready' && ND > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const act = players.filter((p) => !p.gone), cu = act[pickActive] || act[0]; if (cu) { assignDancer(cu, (cu.dn + (e.key === 'ArrowRight' ? 1 : ND - 1)) % ND); } return; }
     if (e.key === '[' || e.key === ']') { AV = Math.max(-300, Math.min(500, AV + (e.key === ']' ? 10 : -10))); try { localStorage.setItem('mb_av', AV); } catch (x) {} toast('Ritardo TV: ' + AV + ' ms  ( [ meno · ] più )'); }
     else if (e.key === 'd' || e.key === 'D') { FLOWDIR = !FLOWDIR; toast(FLOWDIR ? 'Controllo su/giu: acceso' : 'Controllo su/giu: spento'); }
     else if (e.key === 'm' || e.key === 'M') toast(MoveSfx.toggleMute() ? 'Suoni spenti' : 'Suoni accesi');
