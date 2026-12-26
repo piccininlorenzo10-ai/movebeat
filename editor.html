@@ -1050,7 +1050,7 @@
     const st = $q('stepper');
     function prog() { const b = [...st.querySelectorAll('button')], on = b.findIndex((x) => x.classList.contains('on')); st.style.setProperty('--prog', Math.max(0, on) / (b.length - 1)); }
     new MutationObserver(prog).observe(st, { subtree: true, attributes: true, attributeFilter: ['class'] }); prog();
-    setInterval(() => { const t = $q('time').textContent, h = $q('tlHint'); if (h) h.classList.toggle('off', !/\/\s*0:00\.0\s*$/.test(t)); }, 400);
+    setInterval(() => { const te = $q('time'), h = $q('tlHint'), t = te ? te.textContent : '0:00.0 / 0:00.0'; if (h) h.classList.toggle('off', !/\/\s*0:00\.0\s*$/.test(t)); }, 400);
   })();
 </script>
 </body>
